@@ -1,6 +1,6 @@
-"""Measure the solvers of solver/ on the holdout set and print the table for solver/README.md.
+"""Measure solver/main.cpp on the holdout set and print the table for solver/README.md.
 
-uv run tools/solver_table.py [NAME ...]   (default: main second third)
+uv run tools/solver_table.py [NAME ...]   (default: main)
 
 It also prints the leaders' mean points for each test from the public standings, if the API answers.
 """
@@ -9,9 +9,9 @@ import json
 import subprocess
 import sys
 import urllib.request
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from evaluate import ROOT, build
+
 FAMILIES = ["gain", "cost", "risk", "mixed"]
 STANDINGS = "https://codeforces.com/api/contest.standings?contestId=2291"
 PRELIMINARY_TESTS = 25
@@ -22,7 +22,7 @@ def measure(name):
     binary = ROOT / "scratch/bin" / f"holdout_{name}"
     result = ROOT / "scratch/runs/holdout" / f"{name}.tsv"
     result.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["g++-14", "-std=c++20", "-O2", "-Wall", "-Wextra", "-o", binary, source], check=True, stderr=subprocess.DEVNULL)
+    build(source, binary)
     subprocess.run(["uv", "run", ROOT / "tools/evaluate.py", binary, ROOT / "scratch/instances/holdout", result],
                    check=True, stdout=subprocess.DEVNULL)
     with open(result) as f:
@@ -52,7 +52,7 @@ def leaders():
 def main():
     if sys.argv[1:2] == ["--help"]:
         sys.exit(__doc__)
-    names = sys.argv[1:] or ["main", "second", "third"]
+    names = sys.argv[1:] or ["main"]
     print("| solver | " + " | ".join(FAMILIES) + " | all | runs with 0 points | longest run | file size |")
     print("|:--|" + "--:|" * (len(FAMILIES) + 4))
     for name in names:

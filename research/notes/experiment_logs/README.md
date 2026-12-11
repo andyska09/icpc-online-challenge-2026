@@ -78,6 +78,9 @@ bash tools/measure.sh confirm <file>.cpp <name>
   run with `uv run tools/locked.py <command>`. It waits for the same lock.
 - `uv run tools/check_solver.py <file>.cpp` is the standard check of a solver. An
   experiment writes its own test only for what this check does not cover.
+  A new move gets its test in `tools/check_moves.cpp`, which is a part of this check.
+- `uv run tools/compare.py <base>.tsv <new>.tsv intervals` splits a difference by one part
+  of the variant of an instance.
 
 ## The best solver
 
