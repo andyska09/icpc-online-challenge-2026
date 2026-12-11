@@ -73,6 +73,7 @@ statement, the scorer or our code to a public place.
 Everything stays under the repo root, `handoff.md` included.
 
 - `solver/main.cpp`: the best solver. I submit this file.
+- `experiments/<NN>_<name>/`: the code of one experiment.
 - `tools/`: code that more than one experiment uses.
 - `scratch/` (gitignored): all other things that the work makes, such as scripts, binaries,
   instances and outputs. Use it in place of `/tmp` and a session scratchpad. It holds `bin/`,

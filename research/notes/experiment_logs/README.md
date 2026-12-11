@@ -27,7 +27,7 @@ Write the top of the file before the first run:
 **Question:** How many points does a longer search give?
 **Setup:** `solver/main.cpp` orders the agents of 50 instances with 500 agents each, and the organizers' scorer gives the points.
 **Test:** the time limit of the search, three values.
-**Runs:** `bash scratch/02_time_limit/run.sh`
+**Runs:** `bash experiments/02_time_limit/run.sh`
 ```
 
 - The **Setup** line is one sentence in plain words. It names the solver, the instances
@@ -82,7 +82,7 @@ bash tools/measure.sh confirm <file>.cpp <name>
 ## The best solver
 
 `solver/main.cpp` is the best solver, and the user submits it. An experiment builds its
-own solver in `scratch/<NN>_<name>/`: one file, and a variant is an argument of it.
+own solver in `experiments/<NN>_<name>/`: one file, and a variant is an argument of it.
 
 An experiment accepts its solver if all of these hold:
 
@@ -99,12 +99,12 @@ An accepted solver replaces `solver/main.cpp`.
 Work on the branch `autoresearch`. If it does not exist, create it from `main`:
 `git switch -c autoresearch main`.
 
-Before the commit, clean `scratch/<NN>_<name>/`: delete each draft and each output that the
+Before the commit, clean `experiments/<NN>_<name>/`: delete each file that the
 **Runs** line does not need, and move code that a second experiment needs to `tools/`.
 
-End each experiment with one commit. Add only the files of the experiment: its log, and
-what it changed in `solver/`, `tools/` and `research/`. The message is the name of the
-experiment and its answer:
+End each experiment with one commit. Add only the files of the experiment: its log, its
+folder in `experiments/`, and what it changed in `solver/`, `tools/` and `research/`. The
+message is the name of the experiment and its answer:
 
 ```
 02_time_limit: 4 s gives 0.8 more points for each instance than 1 s.

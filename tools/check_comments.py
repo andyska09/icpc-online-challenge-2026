@@ -2,7 +2,7 @@
 
 uv run tools/check_comments.py [FILE ...]
 
-Without a file, it checks the .py, .cpp and .sh files of solver/, tools/ and .claude/hooks/ that git lists.
+Without a file, it checks the .py, .cpp and .sh files of solver/, experiments/, tools/ and .claude/hooks/ that git lists.
 It prints FILE:LINE for each comment and each docstring, and its exit code is 1 if there is one.
 """
 import ast
@@ -15,7 +15,7 @@ import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FOLDERS = ["solver", "tools", ".claude/hooks"]
+FOLDERS = ["solver", "experiments", "tools", ".claude/hooks"]
 CPP = re.compile(
     r"""\b\d(?:'?[\w.])*|R"(?P<raw>[^()\\\s]*)\((?:.|\n)*?\)(?P=raw)"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
     r"""|(?P<comment>//[^\n]*|/\*(?:.|\n)*?\*/)"""
