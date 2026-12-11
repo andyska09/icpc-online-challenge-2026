@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -194,14 +195,54 @@ vector<int> repair(vector<int> order) {
     return best;
 }
 
+vector<char> arc_ok;
+
+void reduce_edges() {
+    const int words = (n + 63) / 64;
+    vector<int> waiting(n), topo;
+    for (int v = 0; v < n; ++v) {
+        waiting[v] = int(pred[v].size());
+        if (!waiting[v]) topo.push_back(v);
+    }
+    for (size_t k = 0; k < topo.size(); ++k)
+        for (int v : succ[topo[k]])
+            if (!--waiting[v]) topo.push_back(v);
+    vector<uint64_t> reach(size_t(n) * words), far(size_t(n) * words);
+    auto has = [&](const vector<uint64_t>& set, int u, int v) { return set[size_t(u) * words + (v >> 6)] >> (v & 63) & 1; };
+    for (auto it = topo.rbegin(); it != topo.rend(); ++it) {
+        const int u = *it;
+        uint64_t* mine = &reach[size_t(u) * words];
+        uint64_t* beyond = &far[size_t(u) * words];
+        for (int v : succ[u])
+            for (int w = 0; w < words; ++w) beyond[w] |= reach[size_t(v) * words + w];
+        vector<int> direct;
+        for (int v : succ[u])
+            if (!has(far, u, v)) direct.push_back(v);
+        for (int w = 0; w < words; ++w) mine[w] = beyond[w];
+        for (int v : succ[u]) mine[v >> 6] |= 1ULL << (v & 63);
+        succ[u] = direct;
+    }
+    for (int v = 0; v < n; ++v) pred[v].clear();
+    for (int u = 0; u < n; ++u)
+        for (int v : succ[u]) pred[v].push_back(u);
+    arc_ok.assign(size_t(n) * n, 0);
+    for (int a = 0; a < n; ++a)
+        for (int b = 0; b < n; ++b)
+            arc_ok[a * n + b] = a != b && !has(reach, b, a) && !has(far, a, b) && max(lo[a], lo[b] - 1) <= min(hi[a], hi[b] - 1);
+}
+
+constexpr int MAX_RUN = 3;
+
 struct State {
     vector<int> ord, pos;
     vector<ll> pre_o, pre_p;
+    vector<uint64_t> stuck_lo[MAX_RUN], stuck_hi[MAX_RUN];
     ll G = 0, E = 0, C = 0;
 
     void build(const vector<int>& order) {
         ord = order;
         pos.assign(n, 0), pre_o.assign(n + 1, 0), pre_p.assign(n + 1, 0);
+        for (int s = 0; s < MAX_RUN; ++s) stuck_lo[s].assign(n / 64 + 1, 0), stuck_hi[s].assign(n / 64 + 1, 0);
         G = E = 0, C = cost_of(order);
         for (int k = 0; k + 1 < n; ++k) G += S[ord[k] * n + ord[k + 1]], E += R[ord[k] * n + ord[k + 1]];
         refresh(0, n - 1);
@@ -212,7 +253,30 @@ struct State {
             pos[a] = k;
             pre_o[k + 1] = pre_o[k] + O[a];
             pre_p[k + 1] = pre_p[k] + pin[a];
+            const uint64_t bit = 1ULL << (k & 63);
+            for (int s = 0; s < MAX_RUN; ++s) {
+                uint64_t& l = stuck_lo[s][k >> 6];
+                l = k - lo[a] <= s ? l | bit : l & ~bit;
+                uint64_t& h = stuck_hi[s][k >> 6];
+                h = hi[a] - k <= s ? h | bit : h & ~bit;
+            }
         }
+    }
+    int next_set(const vector<uint64_t>& bits, int from) const {
+        if (from >= n) return n;
+        for (int w = from >> 6; w < int(bits.size()); ++w) {
+            const uint64_t b = w == from >> 6 ? bits[w] >> (from & 63) << (from & 63) : bits[w];
+            if (b) return w * 64 + countr_zero(b);
+        }
+        return n;
+    }
+    int prev_set(const vector<uint64_t>& bits, int from) const {
+        if (from < 0) return -1;
+        for (int w = from >> 6; w >= 0; --w) {
+            const uint64_t b = w == from >> 6 ? bits[w] << (63 - (from & 63)) >> (63 - (from & 63)) : bits[w];
+            if (b) return w * 64 + 63 - countl_zero(b);
+        }
+        return -1;
     }
 };
 
@@ -288,6 +352,21 @@ bool block_valid(const State& st, int i, int j, int k) {
     return true;
 }
 
+void run_range(const State& st, int i, int len, int& first, int& last) {
+    const int end = i + len - 1;
+    first = st.prev_set(st.stuck_hi[len - 1], i - 1) + 1;
+    last = st.next_set(st.stuck_lo[len - 1], end + 1) - len;
+    for (int t = i; t <= end; ++t) {
+        const int x = st.ord[t];
+        first = max(first, lo[x] - (t - i));
+        last = min(last, hi[x] - (t - i));
+        for (int p : pred[x])
+            if (st.pos[p] < i) first = max(first, st.pos[p] + 1);
+        for (int s : succ[x])
+            if (st.pos[s] > end) last = min(last, st.pos[s] - len);
+    }
+}
+
 struct Rng {
     uint64_t s = 0x9E3779B97F4A7C15ULL;
     uint64_t next() {
@@ -300,7 +379,63 @@ struct Rng {
 
 ll MOVES = 0;
 
-constexpr double HOT = 0.3, COLD = 0.001;
+double HOT = 0.3, COLD = 0.001;
+int LIST_SIZE = 8;
+int LIST_SHARE = 50;
+double COST_WEIGHT = 1.0;
+int ADAPT = 1;
+
+vector<double> penalty;
+
+void build_penalty() {
+    penalty.assign(size_t(n) * n, 0);
+    vector<int> by_ratio(n);
+    for (int a = 0; a < n; ++a) by_ratio[a] = a;
+    stable_sort(by_ratio.begin(), by_ratio.end(), smith_less);
+    const double unit = COST_WEIGHT / double(B);
+    for (int x = 0; x < n; ++x) {
+        const int a = by_ratio[x];
+        double between = 0;
+        for (int y = x + 1; y < n; ++y) {
+            const int b = by_ratio[y];
+            if (y > x + 1) {
+                between = 0;
+                for (int z = x + 1; z < y; ++z) {
+                    const int m = by_ratio[z];
+                    between += double(min(pin[a] * O[m] - O[a] * pin[m], pin[m] * O[b] - O[m] * pin[b]));
+                }
+            }
+            penalty[a * n + b] = unit * between;
+            penalty[b * n + a] = unit * (between + double(pin[a] * O[b] - O[a] * pin[b]));
+        }
+    }
+}
+
+vector<int> next_of, prev_of, next_count, prev_count;
+
+void build_lists(ll G) {
+    const double gain_weight = 1.0 / max(double(Q_SUM + G), 1e-9);
+    next_of.assign(size_t(n) * LIST_SIZE, 0), prev_of.assign(size_t(n) * LIST_SIZE, 0);
+    next_count.assign(n, 0), prev_count.assign(n, 0);
+    vector<double> w(n);
+    vector<int> idx;
+    auto fill = [&](int a, bool follower, int* out, int& count) {
+        idx.clear();
+        for (int b = 0; b < n; ++b) {
+            const int e = follower ? a * n + b : b * n + a;
+            if (!arc_ok[e]) continue;
+            w[b] = double(S[e]) * gain_weight - 2e-6 * double(R[e]) - penalty[e];
+            idx.push_back(b);
+        }
+        count = min(LIST_SIZE, int(idx.size()));
+        partial_sort(idx.begin(), idx.begin() + count, idx.end(), [&](int x, int y) { return w[x] > w[y]; });
+        copy(idx.begin(), idx.begin() + count, out);
+    };
+    for (int a = 0; a < n; ++a) {
+        fill(a, true, &next_of[size_t(a) * LIST_SIZE], next_count[a]);
+        fill(a, false, &prev_of[size_t(a) * LIST_SIZE], prev_count[a]);
+    }
+}
 
 vector<int> anneal(const vector<int>& start) {
     State st;
@@ -316,43 +451,111 @@ vector<int> anneal(const vector<int>& start) {
     Rng rng;
     vector<double> log_u(1 << 16);
     for (int k = 0; k < (1 << 16); ++k) log_u[k] = log((k + 0.5) / 65536.0);
+    LIST_SIZE = min(LIST_SIZE, n - 1);
+    build_penalty();
+    build_lists(st.G);
+    double next_lists = 0.02;
 
     const double inv_b = 1.0 / double(B);
     double inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
     double scale = 0;
-    for (int k = 0; k < 2000; ++k) {
-        const int i = rng.below(n - 1), j = i + 1 + rng.below(n - 1 - i);
-        const Delta d = swap_change(st, i, j);
+    int samples = 0;
+    for (int k = 0; k < 20000 && samples < 2000; ++k) {
+        const int from = rng.below(n);
+        int first, last;
+        run_range(st, from, 1, first, last);
+        if (first == last) continue;
+        int to = first + rng.below(last - first);
+        if (to >= from) ++to;
+        const Delta d = to > from ? block_change(st, from, from, to) : block_change(st, to, from - 1, from);
         scale += fabs(double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b);
+        ++samples;
     }
-    scale = max(scale / 2000, 1e-12);
+    scale = max(scale / max(samples, 1), 1e-12);
     const double t_hot = HOT * scale, t_cold = COLD * scale, begin = elapsed(), span = max(TIME_LIMIT - begin, 1e-3);
     double temp = t_hot, cur = value_of(st.G, st.E, st.C), best_value = cur;
+    double list_share = LIST_SHARE;
+    ll tried[2] = {0, 0}, done[2] = {0, 0};
     for (ll& it = MOVES = 0;; ++it) {
         if (!(it & 1023)) {
             const double frac = (elapsed() - begin) / span;
             if (frac >= 1) break;
             temp = t_hot * pow(t_cold / t_hot, frac);
+            if (frac >= next_lists) {
+                build_lists(st.G), next_lists += 0.02;
+                if (ADAPT) {
+                    const double by_list = double(done[1]) / double(max<ll>(tried[1], 1));
+                    const double by_plain = double(done[0]) / double(max<ll>(tried[0], 1));
+                    if (by_list + by_plain > 0)
+                        list_share = 0.5 * list_share + 0.5 * min(90.0, max(5.0, 100 * by_list / (by_list + by_plain)));
+                    tried[0] = tried[1] = done[0] = done[1] = 0;
+                }
+            }
         }
         const uint64_t r = rng.next();
         const double threshold = temp * log_u[r & 65535];
-        const int kind = int((r >> 16) % 10);
+        const int kind = int((r >> 16) % 100);
         int i, j, k = -1;
+        bool sure = false;
         Delta d;
-        if (kind < 3) {
-            i = rng.below(n), j = rng.below(n);
-            if (i == j) continue;
+        const bool from_list = kind < list_share;
+        ++tried[from_list];
+        if (from_list) {
+            const int a = rng.below(n);
+            if (!next_count[a]) continue;
+            const int b = next_of[size_t(a) * LIST_SIZE + int(((r >> 24) & 255) * next_count[a] >> 8)];
+            const int pa = st.pos[a], pb = st.pos[b];
+            if (pb == pa + 1) continue;
+            const int len = 1 + int((r >> 32) % 3);
+            const bool second = (r >> 34) & 1, side = (r >> 35) & 1, which = (r >> 36) & 1;
+            const int pick = int((r >> 40) & 255);
+            auto leader = [&](int x) { return prev_count[x] ? st.pos[prev_of[size_t(x) * LIST_SIZE + (pick * prev_count[x] >> 8)]] : -9; };
+            auto follower = [&](int x) { return next_count[x] ? st.pos[next_of[size_t(x) * LIST_SIZE + (pick * next_count[x] >> 8)]] : -9; };
+            if (pb > pa) {
+                if (side) {
+                    i = pa + 1, j = pb - 1;
+                    k = !second ? pb + len - 1 : which ? leader(st.ord[i]) : follower(st.ord[j]) - 1;
+                    if (k < pb || k >= n) continue;
+                } else {
+                    j = pa, k = pb - 1;
+                    i = !second ? pa - len + 1 : which ? leader(st.ord[j + 1]) + 1 : follower(st.ord[k]);
+                    if (i < 0 || i > pa) continue;
+                }
+            } else {
+                i = pb, k = pa;
+                if (!second) j = side ? pb + len - 1 : pa - len;
+                else if (which) j = i > 0 ? follower(st.ord[i - 1]) - 1 : -1;
+                else j = k + 1 < n ? leader(st.ord[k + 1]) : -1;
+                if (j < pb || j >= pa) continue;
+            }
+            d = block_change(st, i, j, k);
+        } else if ((r >> 44) % 10 < 3) {
+            i = rng.below(n);
+            const int x = st.ord[i];
+            int first = lo[x], last = hi[x];
+            for (int p : pred[x]) first = max(first, st.pos[p] + 1);
+            for (int s : succ[x]) last = min(last, st.pos[s] - 1);
+            if ((r >> 32) & 1) first = max(first, i - 16), last = min(last, i + 16);
+            if (first == last) continue;
+            j = first + rng.below(last - first);
+            if (j >= i) ++j;
+            if (lo[st.ord[j]] > i || hi[st.ord[j]] < i) continue;
             if (i > j) swap(i, j);
             d = swap_change(st, i, j);
         } else {
-            const int len = kind < 7 ? 1 : 2 + int((r >> 24) & 1);
+            const int len = (r >> 24) % 10 < 7 ? 1 : 2 + int((r >> 28) & 1);
             if (len >= n) continue;
             const int from = rng.below(n - len + 1);
-            const int to = (r >> 32) & 1 ? rng.below(n - len + 1) : from + rng.below(33) - 16;
-            if (to < 0 || to > n - len || to == from) continue;
+            int first, last;
+            run_range(st, from, len, first, last);
+            if ((r >> 32) & 1) first = max(first, from - 16), last = min(last, from + 16);
+            if (first == last) continue;
+            int to = first + rng.below(last - first);
+            if (to >= from) ++to;
             if (to > from) i = from, j = from + len - 1, k = to + len - 1;
             else i = to, j = from - 1, k = from + len - 1;
             d = block_change(st, i, j, k);
+            sure = true;
         }
         if (st.C + d.c > B) continue;
         if (double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b < threshold) continue;
@@ -363,11 +566,12 @@ vector<int> anneal(const vector<int>& start) {
             swap(st.ord[i], st.ord[j]);
             st.refresh(i, j);
         } else {
-            if (!block_valid(st, i, j, k)) continue;
+            if (!sure && !block_valid(st, i, j, k)) continue;
             rotate(st.ord.begin() + i, st.ord.begin() + j + 1, st.ord.begin() + k + 1);
             st.refresh(i, k);
         }
         st.G += d.g, st.E += d.e, st.C += d.c;
+        ++done[from_list];
         cur = next;
         inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
         if (cur > best_value) best_value = cur, best = st.ord;
@@ -381,6 +585,7 @@ int main(int argc, char** argv) {
     tighten();
     vector<int> order = build_order();
     if (cost_of(order) > B) order = repair(order);
+    reduce_edges();
     for (ll q : Q) Q_SUM += q;
     if (cost_of(order) <= B) order = anneal(order);
     string out;

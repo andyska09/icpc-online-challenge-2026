@@ -713,18 +713,78 @@ vector<int> anneal(const vector<int>& start) {
     return best;
 }
 
+int GREEDY = 1;
+
+double points_of(const vector<int>& order) {
+    State st;
+    st.build(order);
+    return st.C > B ? -HUGE_VAL : value_of(st.G, st.E, st.C);
+}
+
+vector<int> greedy_order(double gain_weight) {
+    vector<int> by_ratio(n), order, waiting(n), due(n);
+    for (int a = 0; a < n; ++a) by_ratio[a] = a, waiting[a] = int(pred[a].size());
+    stable_sort(by_ratio.begin(), by_ratio.end(), smith_less);
+    vector<char> placed(n, 0);
+    vector<ll> o_before(n), p_before(n);
+    ll o_all = 0, cost = 0;
+    for (int a = 0; a < n; ++a) o_all += O[a], cost += pout[a] * O[a];
+    const double inv_b = 1.0 / double(B);
+    for (int k = 0; k < n; ++k) {
+        ll o_rest = 0, p_rest = 0, inner = 0;
+        fill(due.begin(), due.end(), 0);
+        for (int a : by_ratio) {
+            if (placed[a]) continue;
+            o_before[a] = o_rest, p_before[a] = p_rest;
+            inner += pin[a] * o_rest;
+            o_rest += O[a], p_rest += pin[a];
+            ++due[hi[a]];
+        }
+        int last = n - 1;
+        for (int b = k, run = 0; b < n; ++b)
+            if ((run += due[b]) == b - k + 1) { last = b; break; }
+        const ll tokens = L0 + o_all - o_rest;
+        const int before = k ? order[k - 1] : -1;
+        int best = -1;
+        double best_value = 0;
+        for (int a = 0; a < n; ++a) {
+            if (placed[a] || waiting[a] || lo[a] > k || hi[a] > last || (k && !arc_ok[before * n + a])) continue;
+            const ll p_left = p_rest - pin[a];
+            const ll rest = p_left * (tokens + O[a]) + inner - pin[a] * o_before[a] - O[a] * (p_left - p_before[a]);
+            if (cost + pin[a] * tokens + rest > B) continue;
+            double value = -double(pin[a] * tokens + rest) * inv_b;
+            if (k) value += gain_weight * double(S[before * n + a]) - 2e-6 * double(R[before * n + a]);
+            if (best < 0 || value > best_value) best = a, best_value = value;
+        }
+        if (best < 0) return {};
+        placed[best] = 1, cost += pin[best] * tokens;
+        order.push_back(best);
+        for (int w : succ[best]) --waiting[w];
+    }
+    return order;
+}
+
 int main(int argc, char** argv) {
     if (argc > 1) TIME_LIMIT = atof(argv[1]);
     if (argc > 2) CHAIN_EVERY = atoi(argv[2]);
     if (argc > 3) CHAIN_DEPTH = atoi(argv[3]);
     if (argc > 4) CHAIN_ADAPT = atoi(argv[4]);
+    if (argc > 5) GREEDY = atoi(argv[5]);
     read_input();
     tighten();
     vector<int> order = build_order();
     if (cost_of(order) > B) order = repair(order);
     reduce_edges();
     for (ll q : Q) Q_SUM += q;
-    if (cost_of(order) <= B) order = anneal(order);
+    if (cost_of(order) <= B) {
+        if (GREEDY) {
+            State st;
+            st.build(order);
+            const vector<int> greedy = greedy_order(1.0 / max(double(Q_SUM + st.G), 1.0));
+            if (!greedy.empty() && points_of(greedy) > points_of(order)) order = greedy;
+        }
+        order = anneal(order);
+    }
     string out;
     for (int k = 0; k < n; ++k) out += to_string(order[k] + 1) + (k + 1 < n ? ' ' : '\n');
     fwrite(out.data(), 1, out.size(), stdout);

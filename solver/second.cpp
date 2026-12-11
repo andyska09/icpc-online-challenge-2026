@@ -384,6 +384,9 @@ int LIST_SIZE = 8;
 int LIST_SHARE = 50;
 double COST_WEIGHT = 1.0;
 int ADAPT = 1;
+int CHAIN_EVERY = 300;
+int CHAIN_DEPTH = 12;
+int CHAIN_ADAPT = 1;
 
 vector<double> penalty;
 
@@ -412,9 +415,16 @@ void build_penalty() {
 }
 
 vector<int> next_of, prev_of, next_count, prev_count;
+vector<double> out_best, in_best;
+double list_gain_weight;
+
+double arc_score(int a, int b) {
+    return double(S[a * n + b]) * list_gain_weight - 2e-6 * double(R[a * n + b]) - penalty[a * n + b];
+}
 
 void build_lists(ll G) {
-    const double gain_weight = 1.0 / max(double(Q_SUM + G), 1e-9);
+    const double gain_weight = list_gain_weight = 1.0 / max(double(Q_SUM + G), 1e-9);
+    out_best.assign(n, 0), in_best.assign(n, 0);
     next_of.assign(size_t(n) * LIST_SIZE, 0), prev_of.assign(size_t(n) * LIST_SIZE, 0);
     next_count.assign(n, 0), prev_count.assign(n, 0);
     vector<double> w(n);
@@ -434,7 +444,105 @@ void build_lists(ll G) {
     for (int a = 0; a < n; ++a) {
         fill(a, true, &next_of[size_t(a) * LIST_SIZE], next_count[a]);
         fill(a, false, &prev_of[size_t(a) * LIST_SIZE], prev_count[a]);
+        if (next_count[a]) out_best[a] = arc_score(a, next_of[size_t(a) * LIST_SIZE]);
+        if (prev_count[a]) in_best[a] = arc_score(prev_of[size_t(a) * LIST_SIZE], a);
     }
+}
+
+struct Move {
+    int i, j, k;
+    double rank;
+    Delta d;
+};
+
+double regret(int a, int b) { return max(out_best[a], in_best[b]) - arc_score(a, b); }
+
+bool best_move_at(const State& st, int t, double inv_b, const vector<pair<int, int>>& keep, Move& best) {
+    const int* ord = st.ord.data();
+    const int u = ord[t], v = ord[t + 1];
+    const double inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
+    best.rank = -1e300;
+    auto kept = [&](int at) {
+        if (at < 0 || at + 1 >= n || at == t) return false;
+        for (const auto& arc : keep)
+            if (arc.first == ord[at] && arc.second == ord[at + 1]) return true;
+        return false;
+    };
+    auto consider = [&](int i, int j, int k) {
+        if (i < 0 || j < i || k <= j || k >= n) return;
+        const Delta d = block_change(st, i, j, k);
+        if (st.C + d.c > B) return;
+        double worst = regret(ord[k], ord[i]);
+        if (i > 0) worst = max(worst, regret(ord[i - 1], ord[j + 1]));
+        if (k + 1 < n) worst = max(worst, regret(ord[j], ord[k + 1]));
+        const double rank = double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b + worst;
+        if (rank <= best.rank || kept(i - 1) || kept(j) || kept(k) || !block_valid(st, i, j, k)) return;
+        best = {i, j, k, rank, d};
+    };
+    auto followers = [&](int x, auto&& use) {
+        for (int h = 0; h < next_count[x]; ++h) use(st.pos[next_of[size_t(x) * LIST_SIZE + h]]);
+    };
+    auto leaders = [&](int x, auto&& use) {
+        for (int h = 0; h < prev_count[x]; ++h) use(st.pos[prev_of[size_t(x) * LIST_SIZE + h]]);
+    };
+    followers(u, [&](int pc) {
+        if (pc > t + 1) {
+            for (int len = 1; len <= 3; ++len) consider(t + 1, pc - 1, pc + len - 1);
+            leaders(v, [&](int k) { if (k >= pc) consider(t + 1, pc - 1, k); });
+            followers(ord[pc - 1], [&](int q) { if (q - 1 >= pc) consider(t + 1, pc - 1, q - 1); });
+        } else if (pc < t) {
+            for (int len = 1; len <= 3; ++len) consider(pc, pc + len - 1, t), consider(pc, t - len, t);
+            if (pc > 0) followers(ord[pc - 1], [&](int y) { if (y - 1 >= pc && y - 1 < t) consider(pc, y - 1, t); });
+            leaders(v, [&](int j) { if (j >= pc && j < t) consider(pc, j, t); });
+        }
+    });
+    leaders(v, [&](int pc) {
+        if (pc < t) {
+            for (int len = 1; len <= 3; ++len) consider(pc - len + 1, pc, t);
+            followers(u, [&](int i) { if (i <= pc) consider(i, pc, t); });
+            leaders(ord[pc + 1], [&](int p) { if (p + 1 <= pc) consider(p + 1, pc, t); });
+        } else if (pc > t + 1) {
+            for (int len = 1; len <= 3; ++len) consider(t + 1, t + len, pc), consider(t + 1, pc - len, pc);
+            followers(u, [&](int y) { if (y - 1 >= t + 1 && y - 1 < pc) consider(t + 1, y - 1, pc); });
+            if (pc + 1 < n) leaders(ord[pc + 1], [&](int j) { if (j >= t + 1 && j < pc) consider(t + 1, j, pc); });
+        }
+    });
+    return best.rank > -1e299;
+}
+
+void apply_block(State& st, int i, int j, int k, const Delta& d, int sign) {
+    rotate(st.ord.begin() + i, st.ord.begin() + j + 1, st.ord.begin() + k + 1);
+    st.refresh(i, k);
+    st.G += sign * d.g, st.E += sign * d.e, st.C += sign * d.c;
+}
+
+bool chain_move(State& st, int t, double target, double inv_b) {
+    static vector<Move> done;
+    static vector<pair<int, int>> keep;
+    done.clear(), keep.clear();
+    for (int depth = 0; depth < CHAIN_DEPTH; ++depth) {
+        Move m;
+        if (!best_move_at(st, t, inv_b, keep, m)) break;
+        apply_block(st, m.i, m.j, m.k, m.d, 1);
+        done.push_back(m);
+        const double now = value_of(st.G, st.E, st.C);
+        if (now >= target) return true;
+        const int places[3] = {m.i - 1, m.i + (m.k - m.j) - 1, m.k};
+        double worst = -1;
+        for (int at : places) {
+            if (at < 0 || at + 1 >= n) continue;
+            const int a = st.ord[at], b = st.ord[at + 1];
+            keep.push_back({a, b});
+            const double loss = regret(a, b);
+            if (loss > worst) worst = loss, t = at;
+        }
+        if (worst < 0 || now + worst < target) break;
+    }
+    for (size_t h = done.size(); h-- > 0;) {
+        const Move& m = done[h];
+        apply_block(st, m.i, m.i + (m.k - m.j) - 1, m.k, m.d, -1);
+    }
+    return false;
 }
 
 vector<int> anneal(const vector<int>& start) {
@@ -476,6 +584,9 @@ vector<int> anneal(const vector<int>& start) {
     double temp = t_hot, cur = value_of(st.G, st.E, st.C), best_value = cur;
     double list_share = LIST_SHARE;
     ll tried[2] = {0, 0}, done[2] = {0, 0};
+    int chain_every = CHAIN_EVERY;
+    double chain_share = 0.3, found[2] = {0, 0}, chain_seconds = 0, slice_start = begin;
+    ll count[2] = {0, 0};
     for (ll& it = MOVES = 0;; ++it) {
         if (!(it & 1023)) {
             const double frac = (elapsed() - begin) / span;
@@ -490,6 +601,17 @@ vector<int> anneal(const vector<int>& start) {
                         list_share = 0.5 * list_share + 0.5 * min(90.0, max(5.0, 100 * by_list / (by_list + by_plain)));
                     tried[0] = tried[1] = done[0] = done[1] = 0;
                 }
+                if (CHAIN_ADAPT && count[1]) {
+                    const double now = elapsed(), other_seconds = max(now - slice_start - chain_seconds, 1e-9);
+                    chain_seconds = max(chain_seconds, 1e-9);
+                    if (found[0] + found[1] > 0) {
+                        const double by_chain = found[1] / chain_seconds, by_other = found[0] / other_seconds;
+                        chain_share = 0.5 * chain_share + 0.5 * min(0.8, max(0.05, by_chain / (by_chain + by_other)));
+                    }
+                    const double cost_ratio = chain_seconds / double(count[1]) * double(max<ll>(count[0], 1)) / other_seconds;
+                    chain_every = int(min(60000.0, 1 + (1 - chain_share) / chain_share * cost_ratio));
+                    found[0] = found[1] = chain_seconds = 0, count[0] = count[1] = 0, slice_start = now;
+                }
             }
         }
         const uint64_t r = rng.next();
@@ -498,6 +620,18 @@ vector<int> anneal(const vector<int>& start) {
         int i, j, k = -1;
         bool sure = false;
         Delta d;
+        if (chain_every && int((r >> 48) % chain_every) == 0) {
+            const double before = CHAIN_ADAPT ? elapsed() : 0;
+            if (chain_move(st, rng.below(n - 1), cur + threshold, inv_b)) {
+                cur = value_of(st.G, st.E, st.C);
+                inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
+                if (cur > best_value) found[1] += cur - best_value, best_value = cur, best = st.ord;
+            }
+            if (CHAIN_ADAPT) chain_seconds += elapsed() - before;
+            ++count[1];
+            continue;
+        }
+        ++count[0];
         const bool from_list = kind < list_share;
         ++tried[from_list];
         if (from_list) {
@@ -574,20 +708,83 @@ vector<int> anneal(const vector<int>& start) {
         ++done[from_list];
         cur = next;
         inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
-        if (cur > best_value) best_value = cur, best = st.ord;
+        if (cur > best_value) found[0] += cur - best_value, best_value = cur, best = st.ord;
     }
     return best;
 }
 
+int GREEDY = 0;
+
+double points_of(const vector<int>& order) {
+    State st;
+    st.build(order);
+    return st.C > B ? -HUGE_VAL : value_of(st.G, st.E, st.C);
+}
+
+vector<int> greedy_order(double gain_weight) {
+    vector<int> by_ratio(n), order, waiting(n), due(n);
+    for (int a = 0; a < n; ++a) by_ratio[a] = a, waiting[a] = int(pred[a].size());
+    stable_sort(by_ratio.begin(), by_ratio.end(), smith_less);
+    vector<char> placed(n, 0);
+    vector<ll> o_before(n), p_before(n);
+    ll o_all = 0, cost = 0;
+    for (int a = 0; a < n; ++a) o_all += O[a], cost += pout[a] * O[a];
+    const double inv_b = 1.0 / double(B);
+    for (int k = 0; k < n; ++k) {
+        ll o_rest = 0, p_rest = 0, inner = 0;
+        fill(due.begin(), due.end(), 0);
+        for (int a : by_ratio) {
+            if (placed[a]) continue;
+            o_before[a] = o_rest, p_before[a] = p_rest;
+            inner += pin[a] * o_rest;
+            o_rest += O[a], p_rest += pin[a];
+            ++due[hi[a]];
+        }
+        int last = n - 1;
+        for (int b = k, run = 0; b < n; ++b)
+            if ((run += due[b]) == b - k + 1) { last = b; break; }
+        const ll tokens = L0 + o_all - o_rest;
+        const int before = k ? order[k - 1] : -1;
+        int best = -1;
+        double best_value = 0;
+        for (int a = 0; a < n; ++a) {
+            if (placed[a] || waiting[a] || lo[a] > k || hi[a] > last || (k && !arc_ok[before * n + a])) continue;
+            const ll p_left = p_rest - pin[a];
+            const ll rest = p_left * (tokens + O[a]) + inner - pin[a] * o_before[a] - O[a] * (p_left - p_before[a]);
+            if (cost + pin[a] * tokens + rest > B) continue;
+            double value = -double(pin[a] * tokens + rest) * inv_b;
+            if (k) value += gain_weight * double(S[before * n + a]) - 2e-6 * double(R[before * n + a]);
+            if (best < 0 || value > best_value) best = a, best_value = value;
+        }
+        if (best < 0) return {};
+        placed[best] = 1, cost += pin[best] * tokens;
+        order.push_back(best);
+        for (int w : succ[best]) --waiting[w];
+    }
+    return order;
+}
+
 int main(int argc, char** argv) {
     if (argc > 1) TIME_LIMIT = atof(argv[1]);
+    if (argc > 2) CHAIN_EVERY = atoi(argv[2]);
+    if (argc > 3) CHAIN_DEPTH = atoi(argv[3]);
+    if (argc > 4) CHAIN_ADAPT = atoi(argv[4]);
+    if (argc > 5) GREEDY = atoi(argv[5]);
     read_input();
     tighten();
     vector<int> order = build_order();
     if (cost_of(order) > B) order = repair(order);
     reduce_edges();
     for (ll q : Q) Q_SUM += q;
-    if (cost_of(order) <= B) order = anneal(order);
+    if (cost_of(order) <= B) {
+        if (GREEDY) {
+            State st;
+            st.build(order);
+            const vector<int> greedy = greedy_order(1.0 / max(double(Q_SUM + st.G), 1.0));
+            if (!greedy.empty() && points_of(greedy) > points_of(order)) order = greedy;
+        }
+        order = anneal(order);
+    }
     string out;
     for (int k = 0; k < n; ++k) out += to_string(order[k] + 1) + (k + 1 < n ? ' ' : '\n');
     fwrite(out.data(), 1, out.size(), stdout);
