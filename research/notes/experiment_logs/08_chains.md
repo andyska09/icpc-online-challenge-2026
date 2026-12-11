@@ -1,9 +1,9 @@
 # 08_chains
 
 **Question:** Does a chain of exchanges of two neighbouring runs, where each exchange removes the worst new arc of the one before, add points to the best solver?
-**Setup:** `scratch/08_chains/main.cpp` is the best solver with the chain move added, it orders the agents of the 108 dev instances with N >= 200 at 2 s, and the organizers' scorer gives the points.
+**Setup:** `experiments/08_chains/main.cpp` is the best solver with the chain move added, it orders the agents of the 108 dev instances with N >= 200 at 2 s, and the organizers' scorer gives the points.
 **Test:** the chain move, six variants: off, three depths at a fixed share of the moves, a larger fixed share, and a share that adapts.
-**Runs:** `bash scratch/08_chains/run.sh`
+**Runs:** `bash experiments/08_chains/run.sh`
 **Answer:** Yes, with a share that adapts: +0.047 ± 0.018 points for each instance in the screen and +0.028 ± 0.009 in the confirm pass on all 180 instances at 4.3 s (32.278 against 32.250), with +0.15 to +0.51 on the instances without constraints and -0.37 on pinned intervals with local precedence, and a fixed share gives nothing on average.
 
 ## Results

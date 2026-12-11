@@ -3,7 +3,7 @@
 **Question:** Does `solver/main.cpp` print a valid order for every legal instance, in less than 4.5 s?
 **Setup:** `solver/main.cpp` orders 10,000 generated instances that each hide a valid order, and the organizers' scorer checks each output.
 **Test:** the class of the instance, 10 values, and the build, 2 values: `g++-14 -O2` and `clang++` with the address and undefined-behaviour sanitizers.
-**Runs:** `bash scratch/02_valid_order/run.sh`
+**Runs:** `bash experiments/02_valid_order/run.sh`
 **Answer:** No: it prints a valid order for 9,994 of 10,000 instances in at most 3.51 s (9,991 in a second run on a busy machine), and every miss has a budget equal to, or 1 above, a local optimum of Cost.
 
 ## Results

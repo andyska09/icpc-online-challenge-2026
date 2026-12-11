@@ -1,9 +1,9 @@
 # 09_narrow_exact
 
 **Question:** How many points does the best solver lose on instances with narrow intervals, against the best order?
-**Setup:** `scratch/09_narrow_exact/exact.cpp` finds the best order of the 10 dev instances with narrow intervals by a dynamic program over the positions, with an upper bound that proves it, `solver/main.cpp` orders the same instances in 4.3 s, and the organizers' scorer gives the points.
+**Setup:** `experiments/09_narrow_exact/exact.cpp` finds the best order of the 10 dev instances with narrow intervals by a dynamic program over the positions, with an upper bound that proves it, `solver/main.cpp` orders the same instances in 4.3 s, and the organizers' scorer gives the points.
 **Test:** the instance, 10 values.
-**Runs:** `bash scratch/09_narrow_exact/run.sh`
+**Runs:** `bash experiments/09_narrow_exact/run.sh`
 **Answer:** Almost none: on the 8 instances where the bound proves the best order the solver loses at most 0.018 points (0 on 5 of them), and on the 2 instances where the budget binds it is at most 0.079 under the bound.
 
 ## Results

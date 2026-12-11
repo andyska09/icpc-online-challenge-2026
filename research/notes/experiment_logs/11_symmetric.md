@@ -1,9 +1,9 @@
 # 11_symmetric
 
 **Question:** How many points does the best solver lose against LKH-3 when S and R are symmetric, and how many when they are not?
-**Setup:** `scratch/11_symmetric/gen.py` writes instances without constraints and with O = 0, so only the arcs count, with uniform S and R; `solver/main.cpp` orders them in 4.3 s, LKH-3 (`tools/lkh_arcs.py`) orders them on the arcs, and the organizers' scorer gives the points.
+**Setup:** `experiments/11_symmetric/gen.py` writes instances without constraints and with O = 0, so only the arcs count, with uniform S and R; `solver/main.cpp` orders them in 4.3 s, LKH-3 (`tools/lkh_arcs.py`) orders them on the arcs, and the organizers' scorer gives the points.
 **Test:** the matrices, two values (symmetric or not), and N, three values.
-**Runs:** `bash scratch/11_symmetric/run.sh`
+**Runs:** `bash experiments/11_symmetric/run.sh`
 **Answer:** Little in both cases: 0.08 to 0.18 points of 93 with symmetric matrices (N = 100 to 500), and 0.02 to 0.08 of 94 without symmetry.
 
 ## Results

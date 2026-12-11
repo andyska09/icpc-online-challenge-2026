@@ -3,7 +3,7 @@
 **Question:** Can we build test instances in four families, so that in `gain`, `cost` and `risk` the named log term moves the points at least 2 times more than each other term, and in `mixed` the three terms are within 2 times of each other?
 **Setup:** `tools/gen.py` writes a dev set and a holdout set of 180 instances each, each with a valid hidden order, and for 1000 random valid orders of each instance we measure the spread (standard deviation) of ln(Q+G), Cost/B and 0.002·E, with the cost, gain and risk checked against the organizers' scorer.
 **Test:** the family, four values; inside each family 9 variants (shape of S and R, precedence, intervals, budget) and 7 sizes.
-**Runs:** `bash scratch/03_instances/run.sh`
+**Runs:** `bash experiments/03_instances/run.sh`
 **Answer:** Yes: the named term has 6.8 (gain), 5.0 (cost) and 4.8 (risk) times the spread of the largest other term, the three terms of `mixed` are within 1.1 times, and all 360 hidden orders are valid.
 
 ## Results

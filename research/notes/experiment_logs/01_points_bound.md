@@ -3,7 +3,7 @@
 **Question:** What is each term of the points, and what is the most that an instance can give?
 **Setup:** `tools/brute.cpp` tries every order of 1000 random instances with at most 9 agents, `tools/bound.cpp` computes the upper bound of [points_bound.md](../points_bound.md), and the organizers' scorer checks our points.
 **Test:** the family of the instance, three values.
-**Runs:** `bash scratch/01_points_bound/run.sh`
+**Runs:** `bash experiments/01_points_bound/run.sh`
 **Answer:** Three terms change with the order, ln(Q+G), -0.002E and -Cost/B, and the bound held on all 1000 instances at 1.22 times the best points on average (worst 3.39), with Smith's order at the least cost and our points equal to the scorer's to 5e-11.
 
 ## Results
