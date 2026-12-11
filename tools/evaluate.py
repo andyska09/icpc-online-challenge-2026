@@ -57,6 +57,9 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(ROOT / "scratch/evaluate.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        # macOS checks a new binary at its first start, which takes about 0.3 s. One short run pays for it.
+        with open(ROOT / "samples/01.in") as sample:
+            subprocess.run([args.solver, "0.05"], stdin=sample, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with ThreadPoolExecutor(args.jobs) as pool:
             rows = list(pool.map(lambda row: run_one(args.solver, args.solver_args, row, args.set_dir, out_dir), manifest))
     with open(args.result, "w", newline="") as f:

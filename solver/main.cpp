@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <random>
 #include <string>
 #include <utility>
@@ -10,7 +12,7 @@
 using namespace std;
 using ll = long long;
 
-constexpr double TIME_LIMIT = 3.5;  // seconds from the start; the judge allows 5 s
+double TIME_LIMIT = 4.3;  // seconds from the start; the judge allows 5 s
 
 const auto START = chrono::steady_clock::now();
 double elapsed() { return chrono::duration<double>(chrono::steady_clock::now() - START).count(); }
@@ -204,11 +206,202 @@ vector<int> repair(vector<int> order) {
     return best;
 }
 
-int main() {
+// The search state: the order with what the O(1) updates need.
+struct State {
+    vector<int> ord, pos;
+    vector<ll> pre_o, pre_p;  // sums of O and pin over the positions before k
+    ll G = 0, E = 0, C = 0;   // gain and risk in thousandths, exact Cost
+
+    void build(const vector<int>& order) {
+        ord = order;
+        pos.assign(n, 0), pre_o.assign(n + 1, 0), pre_p.assign(n + 1, 0);
+        G = E = 0, C = cost_of(order);
+        for (int k = 0; k + 1 < n; ++k) G += S[ord[k] * n + ord[k + 1]], E += R[ord[k] * n + ord[k + 1]];
+        refresh(0, n - 1);
+    }
+    void refresh(int from, int to) {
+        for (int k = from; k <= to; ++k) {
+            const int a = ord[k];
+            pos[a] = k;
+            pre_o[k + 1] = pre_o[k] + O[a];
+            pre_p[k + 1] = pre_p[k] + pin[a];
+        }
+    }
+};
+
+ll Q_SUM;
+
+// ln(points) without its constant part.
+double value_of(ll G, ll E, ll C) {
+    return log(max(double(Q_SUM + G), 1e-9)) - 2e-6 * double(E) - double(C) / double(B);
+}
+
+struct Delta {
+    ll g, e, c;
+};
+
+// The agents at positions i < j trade places.
+Delta swap_change(const State& st, int i, int j) {
+    const int* ord = st.ord.data();
+    const int a = ord[i], b = ord[j];
+    ll g = 0, e = 0;
+    auto arc = [&](int u, int v, int sign) { g += sign * S[u * n + v], e += sign * R[u * n + v]; };
+    if (i > 0) arc(ord[i - 1], a, -1), arc(ord[i - 1], b, 1);
+    if (j + 1 < n) arc(b, ord[j + 1], -1), arc(a, ord[j + 1], 1);
+    if (j == i + 1) {
+        arc(a, b, -1), arc(b, a, 1);
+    } else {
+        arc(a, ord[i + 1], -1), arc(b, ord[i + 1], 1);
+        arc(ord[j - 1], b, -1), arc(ord[j - 1], a, 1);
+    }
+    const ll mid_o = st.pre_o[j] - st.pre_o[i + 1], mid_p = st.pre_p[j] - st.pre_p[i + 1];
+    return {g, e, (pin[a] - pin[b]) * mid_o + (O[b] - O[a]) * mid_p + O[b] * pin[a] - O[a] * pin[b]};
+}
+
+bool swap_valid(const State& st, int i, int j) {
+    const int a = st.ord[i], b = st.ord[j];
+    if (j > hi[a] || i < lo[b]) return false;
+    for (int s : succ[a])
+        if (st.pos[s] <= j) return false;
+    for (int p : pred[b])
+        if (st.pos[p] >= i) return false;
+    return true;
+}
+
+// The run X = [i..j] and the run Y = [j+1..k] trade places. One of them is short: a moved agent or a moved run.
+Delta block_change(const State& st, int i, int j, int k) {
+    const int* ord = st.ord.data();
+    const int x0 = ord[i], x1 = ord[j], y0 = ord[j + 1], y1 = ord[k];
+    ll g = S[y1 * n + x0] - S[x1 * n + y0], e = R[y1 * n + x0] - R[x1 * n + y0];
+    if (i > 0) {
+        const int p = ord[i - 1];
+        g += S[p * n + y0] - S[p * n + x0], e += R[p * n + y0] - R[p * n + x0];
+    }
+    if (k + 1 < n) {
+        const int q = ord[k + 1];
+        g += S[x1 * n + q] - S[y1 * n + q], e += R[x1 * n + q] - R[y1 * n + q];
+    }
+    const ll x_o = st.pre_o[j + 1] - st.pre_o[i], x_p = st.pre_p[j + 1] - st.pre_p[i];
+    const ll y_o = st.pre_o[k + 1] - st.pre_o[j + 1], y_p = st.pre_p[k + 1] - st.pre_p[j + 1];
+    return {g, e, x_p * y_o - x_o * y_p};
+}
+
+bool block_valid(const State& st, int i, int j, int k) {
+    const int len_x = j - i + 1, len_y = k - j;
+    for (int t = i; t <= j; ++t)
+        if (t + len_y > hi[st.ord[t]]) return false;
+    for (int t = j + 1; t <= k; ++t)
+        if (t - len_x < lo[st.ord[t]]) return false;
+    if (len_x <= len_y) {
+        for (int t = i; t <= j; ++t)
+            for (int s : succ[st.ord[t]])
+                if (st.pos[s] > j && st.pos[s] <= k) return false;
+    } else {
+        for (int t = j + 1; t <= k; ++t)
+            for (int p : pred[st.ord[t]])
+                if (st.pos[p] >= i && st.pos[p] <= j) return false;
+    }
+    return true;
+}
+
+struct Rng {
+    uint64_t s = 0x9E3779B97F4A7C15ULL;
+    uint64_t next() {
+        s ^= s << 7;
+        s ^= s >> 9;
+        return s;
+    }
+    int below(int m) { return int((next() >> 32) * uint64_t(m) >> 32); }
+};
+
+ll MOVES = 0;  // tried moves of the last search, for the speed report of a test
+
+constexpr double HOT = 0.3, COLD = 0.001;  // start and end temperature, as a share of the mean change of a swap
+
+// Simulated annealing on the points from a valid order. Three moves: swap two agents, move one agent,
+// move a run of 2 or 3 agents. The budget and the constraints hold after every move.
+vector<int> anneal(const vector<int>& start) {
+    State st;
+    st.build(start);
+    vector<int> best = st.ord;
+    if (n < 3) {
+        if (n == 2 && swap_valid(st, 0, 1)) {
+            const Delta d = swap_change(st, 0, 1);
+            if (st.C + d.c <= B && value_of(st.G + d.g, st.E + d.e, st.C + d.c) > value_of(st.G, st.E, st.C)) swap(best[0], best[1]);
+        }
+        return best;
+    }
+    Rng rng;
+    vector<double> log_u(1 << 16);
+    for (int k = 0; k < (1 << 16); ++k) log_u[k] = log((k + 0.5) / 65536.0);
+
+    const double inv_b = 1.0 / double(B);
+    double inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
+    double scale = 0;
+    for (int k = 0; k < 2000; ++k) {
+        const int i = rng.below(n - 1), j = i + 1 + rng.below(n - 1 - i);
+        const Delta d = swap_change(st, i, j);
+        scale += fabs(double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b);
+    }
+    scale = max(scale / 2000, 1e-12);
+    const double t_hot = HOT * scale, t_cold = COLD * scale, begin = elapsed(), span = max(TIME_LIMIT - begin, 1e-3);
+    double temp = t_hot, cur = value_of(st.G, st.E, st.C), best_value = cur;
+    for (ll& it = MOVES = 0;; ++it) {
+        if (!(it & 1023)) {
+            const double frac = (elapsed() - begin) / span;
+            if (frac >= 1) break;
+            temp = t_hot * pow(t_cold / t_hot, frac);
+        }
+        const uint64_t r = rng.next();
+        const double threshold = temp * log_u[r & 65535];
+        const int kind = int((r >> 16) % 10);
+        int i, j, k = -1;
+        Delta d;
+        if (kind < 3) {
+            i = rng.below(n), j = rng.below(n);
+            if (i == j) continue;
+            if (i > j) swap(i, j);
+            d = swap_change(st, i, j);
+        } else {
+            const int len = kind < 7 ? 1 : 2 + int((r >> 24) & 1);
+            if (len >= n) continue;
+            const int from = rng.below(n - len + 1);
+            const int to = (r >> 32) & 1 ? rng.below(n - len + 1) : from + rng.below(33) - 16;
+            if (to < 0 || to > n - len || to == from) continue;
+            if (to > from) i = from, j = from + len - 1, k = to + len - 1;
+            else i = to, j = from - 1, k = from + len - 1;
+            d = block_change(st, i, j, k);
+        }
+        if (st.C + d.c > B) continue;
+        // ln(1 + x) <= x, so a move that fails this cheap test fails the exact test too.
+        if (double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b < threshold) continue;
+        const double next = value_of(st.G + d.g, st.E + d.e, st.C + d.c);
+        if (next - cur < threshold) continue;
+        if (k < 0) {
+            if (!swap_valid(st, i, j)) continue;
+            swap(st.ord[i], st.ord[j]);
+            st.refresh(i, j);
+        } else {
+            if (!block_valid(st, i, j, k)) continue;
+            rotate(st.ord.begin() + i, st.ord.begin() + j + 1, st.ord.begin() + k + 1);
+            st.refresh(i, k);
+        }
+        st.G += d.g, st.E += d.e, st.C += d.c;
+        cur = next;
+        inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
+        if (cur > best_value) best_value = cur, best = st.ord;
+    }
+    return best;
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1) TIME_LIMIT = atof(argv[1]);
     read_input();
     tighten();
     vector<int> order = build_order();
     if (cost_of(order) > B) order = repair(order);
+    for (ll q : Q) Q_SUM += q;
+    if (cost_of(order) <= B) order = anneal(order);
     string out;
     for (int k = 0; k < n; ++k) out += to_string(order[k] + 1) + (k + 1 < n ? ' ' : '\n');
     fwrite(out.data(), 1, out.size(), stdout);
