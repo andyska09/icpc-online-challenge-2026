@@ -8,7 +8,7 @@ mode=${1:-all}
 build() { "$@" 2>&1 | grep -v 'overriding deployment version' || true; }
 build g++-14 -std=c++20 -O2 -Wall -Wextra -o "$bin/02_solver" "$root/solver/main.cpp"
 build clang++ -std=c++20 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -o "$bin/02_solver_san" "$root/solver/main.cpp"
-build g++-14 -std=c++20 -O2 -Wall -Wextra -o "$bin/02_gen" "$d/gen.cpp"
+build g++-14 -std=c++20 -O2 -Wall -Wextra -o "$bin/02_gen" "$root/tools/gen_legal.cpp"
 [ -x "$bin/local_scorer" ] || build g++-14 -std=c++17 -O2 -o "$bin/local_scorer" "$root/local_scorer.cpp"
 
 classes="small_brute:1700 loose:1000 random_tight:1500 smith_tight:1500 locopt_tight:1500 pinned:500 max_edges:500 degenerate:1000 format:500 n500:300"
