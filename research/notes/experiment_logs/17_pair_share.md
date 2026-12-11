@@ -5,6 +5,7 @@
 **Test:** the pair-window move, three variants: off, and two sizes of the windows.
 **Runs:** `bash experiments/17_pair_share/run.sh`
 **Answer:** No: with the share that adapts, windows of 4 give +0.005 ± 0.007 points for each instance and windows of 3 give +0.003 ± 0.008, still with +0.05 to +0.07 on mixed intervals and -0.01 to -0.02 on full intervals.
+**Judge:** 898.003 on the 25 preliminary tests, 2026-12-11
 
 ## Results
 
