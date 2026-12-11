@@ -34,11 +34,26 @@ plan() {
     done
 }
 
+JUDGE_LIKE="uniform-none-full-tight uniform-none-wide-edge uniform-none-mixed-edge uniform-chains-full-edge
+            uniform-layers-full-edge uniform-layers-pinned-edge uniform-local-pinned-tight uniform-many-full-edge
+            uniform-many-mixed-tight block-chains-pinned-mid corr-none-full-edge corr-pairs-wide-tight
+            needle-none-full-edge safe-none-full-edge safe-pairs-wide-edge sparse-none-full-edge sparse-none-full-mid"
+
+plan_judge_like() {
+    local seed=$1
+    for kind in $JUDGE_LIKE; do
+        for n in 150 150 150 300 300 300 500 500 500; do
+            echo "plain $kind $n $seed"
+            seed=$((seed + 1))
+        done
+    done
+}
+
 write_set() {
     local dir=scratch/instances/$1
     rm -rf "$dir"
     mkdir -p "$dir"
-    plan "$2" | xargs -P 2 -L 1 sh -c \
+    "${3:-plan}" "$2" | xargs -P 2 -L 1 sh -c \
         'uv run tools/gen.py "$0" "$1" "$2" "$3" "'"$dir"'/$0_$1_n$2_s$3"' > "$dir/manifest.body"
     { printf 'file\tfamily\tvariant\tN\tM\tbudget\tseed\n'; sort "$dir/manifest.body"; } > "$dir/manifest.tsv"
     rm "$dir/manifest.body"
@@ -62,6 +77,7 @@ build brute
 case "${1:-all}" in
     dev) write_set dev 1000 ;;
     holdout) write_set holdout 2000 ;;
+    judge_like) write_set judge_like 4000 plan_judge_like ;;
     small) write_small ;;
     all) write_set dev 1000; write_set holdout 2000; write_small ;;
 esac
