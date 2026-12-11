@@ -404,7 +404,7 @@ ll MOVES = 0;  // tried moves of the last search, for the speed report of a test
 double HOT = 0.3, COLD = 0.001;  // start and end temperature, as a share of the mean change of a valid move
 int LIST_SIZE = 8;               // partners in the list of each agent
 int LIST_SHARE = 50;             // percent of the moves that come from the lists
-double COST_WEIGHT = 0.0;        // weight of the cost penalty of an arc in the lists
+double COST_WEIGHT = 1.0;        // weight of the cost penalty of an arc in the lists
 int ADAPT = 1;                   // 1: the share of the list moves follows how often they change the order
 
 // penalty[a*n+b]: the least extra Cost / B over Smith's order when b stands right after a.

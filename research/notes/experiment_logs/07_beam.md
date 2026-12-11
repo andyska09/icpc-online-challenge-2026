@@ -5,6 +5,7 @@
 **Test:** the solver, four variants: the best solver alone, the beam search alone, the beam search with a guess for the arcs of the agents that are left, and the beam search followed by the search of the best solver.
 **Runs:** `bash scratch/07_beam/run.sh`
 **Answer:** The beam search alone loses 1.10 ± 0.12 points for each instance (1.04 ± 0.10 with the guess) on all kinds of instances except narrow intervals, but as the start of the search it gains 0.09 ± 0.03, all of it on pinned intervals and on chain, layer and local precedence, and a beam of width 1 gives the same gain.
+**Judge:** 891.239 on the 25 preliminary tests, 2026-12-11
 
 ## Results
 
