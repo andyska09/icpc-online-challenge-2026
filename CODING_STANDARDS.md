@@ -8,15 +8,15 @@ The rules for code and tests in this repo. `/code-review` checks a diff against 
 - Comments: as few as possible. Write one only where the code cannot say it itself: a
   constraint, a non-obvious reason, a trap. Never restate what the line does.
 - **Comments say what the code does now.** No history and no sources in code: git keeps
-  the history, and the notes keep the sources.
+  the history, and `research/sources.md` keeps the sources. Only a licence notice that
+  outside code needs stays in the code.
 
 ## A solver
 
-- One `.cpp` file in C++20, with the standard library only. It builds with
-  `-O2 -Wall -Wextra` and gives no warning of its own.
-- Each tuned value is a named constant at the top of the file.
+- One `.cpp` file in C++20, with the standard library only. That file is the submission,
+  so all its code and tuned values live inside it.
+- It builds with `-O2 -Wall -Wextra` and gives no warning of its own.
 - The random generator starts from a fixed seed.
-- One constant holds the time limit of the search, and one function reads the clock.
 
 ## Tests
 

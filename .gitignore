@@ -5,9 +5,7 @@ skills-lock.json
 *.local.*
 
 research/code_sources/
-research/papers/*.pdf
-research/papers/*.md
-!research/papers/bibliography_index.md
+research/papers/
 
 # C++ build files outside scratch/
 *.o

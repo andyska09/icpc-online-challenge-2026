@@ -1,64 +1,8 @@
 # Task description
 
-The one problem of the contest, "Multi-Agent Collaboration Routing": our words, the
-contest rules and the organizers' statement. The organizers' scorer is
-[local_scorer.cpp](../../local_scorer.cpp).
-
-## Words
-
-| word | meaning |
-|:--|:--|
-| agent | one of the $N$ items of an instance. Each agent runs exactly once |
-| order | a permutation $\pi$ of the agents: $\pi_k$ is the agent at position $k$. The statement calls it the execution order |
-| position | the place $k$ of an agent in the order, from 1 to $N$ |
-| neighbours | two agents at positions $k$ and $k+1$ |
-| precedence constraint | a pair $u \to v$: agent $u$ runs before agent $v$ |
-| position interval | the positions $[l_i, r_i]$ that agent $i$ can take |
-| input tokens | $T_k$: the tokens that the agent at position $k$ reads |
-| cost | $\mathrm{Cost}$: the token cost of the whole order |
-| budget | $B$: the largest cost of a valid order |
-| gain | $G$: the sum of $S$ over all neighbours |
-| risk | $E$: the sum of $R$ over all neighbours |
-| valid order | an order that keeps each precedence constraint, each position interval and the budget |
-| points | the number that one order gets on one instance, from 0 to 100 |
-| instance | one input |
-| test | one instance on Codeforces |
-| family | the generator setting behind a test. The organizers do not publish the generator |
-| solver | one C++ file of ours. It reads an instance and prints an order |
-| submission | one solver that the user uploaded to Codeforces |
-| score | the sum of the points of one submission over the tests |
-
-## Contest
-
-The contest is the ICPC 2026 Online Challenge 2 powered by Huawei, Codeforces contest 2291.
-A research agent read these rules on 2026-12-11 through a tool that summarizes each page,
-so the wording is not the organizers' wording.
-
-| rule | value | source |
-|:--|:--|:--|
-| start | Tue 8. 12. 2026 at 12:00 Prague time (11:00 UTC) | [contest list](https://codeforces.com/api/contest.list?gym=false) |
-| end | Tue 22. 12. 2026 at 12:00 Prague time (11:00 UTC) | the countdown of the problem page on 2026-12-09. The [announcement](https://codeforces.com/blog/entry/159049) says 10:59 UTC |
-| who takes part | one person with one account. Work with another person is forbidden | [rules](https://docs.google.com/document/d/1y_U1fJpahNUthKYFg1o3E2n99lO1tm7cyjf7_NrGJSo/) |
-| prize | needs an ICPC Global account and a [registration](https://icpc.global/regionals/finder/Online-Challenge) for the event | announcement |
-| AI tools | allowed, also for a whole submission | rules, and the organizers' comments on the announcement |
-| outside code | open-source code is allowed if we respect its licence. The organizers can ask for the list | rules |
-| problem materials | confidential | rules |
-| random numbers | allowed. Each run must print a valid order. The organizers recommend a fixed seed | organizers' comments |
-| test generator | not published | organizers' comments |
-| submission rate | the system can limit it. The rules give no number | rules |
-| C++ compilers | `GNU G++17 7.3.0`, `GNU G++20 13.2 (64 bit, winlibs)`, `GNU G++23 14.2 (64 bit, msys2)` | the submit form of the problem page on 2026-12-09 |
-
-The agent found no rule for the size limit of a source file and for a tie of two scores.
-The contest before this one, Codeforces contest 2251 in August 2026, had a size limit of
-64 KB, and it forbade submissions by a program.
-
-## Statement
-
-The organizers wrote this part: problem A of
+The organizers wrote this text: problem A, "Multi-Agent Collaboration Routing", of
 [Codeforces contest 2291](https://codeforces.com/contest/2291/problem/A), as the page
 showed it on 2026-12-09. Keep it word for word.
-
-**A. Multi-Agent Collaboration Routing**
 
 | | |
 |:--|:--|
@@ -110,7 +54,7 @@ The execution order is evaluated as follows.
 Every agent must appear exactly once. An output that violates the permutation, precedence,
 position-interval, or budget requirement is invalid.
 
-### Input
+## Input
 
 The input contains one problem instance.
 
@@ -160,7 +104,7 @@ $500000$ real-valued entries, so buffered input is recommended. It is guaranteed
 least one execution order satisfies all precedence constraints, all position intervals, and
 the token-cost budget.
 
-### Output
+## Output
 
 Print exactly $N$ conventional decimal integers $\pi_1,\pi_2,\ldots,\pi_N$, separated by
 spaces or line breaks, where $\pi_k$ is the agent executed at position $k$. Every integer
@@ -177,7 +121,7 @@ Unix-like system, compile it with `g++ -O2 -std=c++17 files/local_scorer.cpp -o 
 then run it as `./local_scorer INSTANCE OUTPUT`. Your output does not have to match the
 sample output or a jury solution.
 
-### Scoring
+## Scoring
 
 For a valid execution order $\pi$, define
 
@@ -219,12 +163,12 @@ submission with a positive score (> 0 points) is used for system testing; all ot
 submissions are ignored. Submission selection, tie-breaking, and rejudging otherwise follow
 the contest announcement and host configuration.
 
-### Examples
+## Examples
 
 The two inputs and outputs are also files: `samples/01.in`, `samples/01.out`,
 `samples/02.in` and `samples/02.out`.
 
-#### Input
+### Input
 
 ```
 4 10 150
@@ -249,13 +193,13 @@ The two inputs and outputs are also files: `samples/01.in`, `samples/01.out`,
 4 4
 ```
 
-#### Output
+### Output
 
 ```
 2 1 3 4
 ```
 
-#### Input
+### Input
 
 ```
 3 1 302
@@ -274,13 +218,13 @@ The two inputs and outputs are also files: `samples/01.in`, `samples/01.out`,
 1 3
 ```
 
-#### Output
+### Output
 
 ```
 2 3 1
 ```
 
-### Note
+## Note
 
 In the first example, the agents execute in the order $2,1,3,4$. Their positions satisfy
 every interval, and the precedence constraints $1\to3$ and $3\to4$ both hold.
