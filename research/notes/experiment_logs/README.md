@@ -56,21 +56,43 @@ After the runs, add the answer and the table:
 - The points in it come from the organizers' scorer. Each row runs on the same instances,
   with the same time limit.
 
+## Measure
+
+One command builds a solver, runs it on dev instances, and compares it with the best
+solver:
+
+```bash
+bash tools/measure.sh screen <file>.cpp <name> [solver arguments]
+bash tools/measure.sh confirm <file>.cpp <name>
+```
+
+- **Screen:** the 108 dev instances with N >= 200, with a time limit of 2 s. It picks
+  between variants. Two searches give the same points on the small instances, so the
+  screen leaves them out.
+- **Confirm:** all 180 dev instances, with the time limit of the file. Run it only for the
+  winner of a screen.
+- A solver reads its time limit in seconds from its first argument, if there is one.
+- The name `best` is the best solver. Its results are `scratch/runs/screen/best.tsv` and
+  `scratch/runs/confirm/best.tsv`. Measure it again when `solver/main.cpp` changes.
+- A timed pass waits for a lock and then uses all 8 fast cores. Start each other heavy
+  run with `uv run tools/locked.py <command>`. It waits for the same lock.
+- `uv run tools/check_solver.py <file>.cpp` is the standard check of a solver. An
+  experiment writes its own test only for what this check does not cover.
+
 ## The best solver
 
 `solver/main.cpp` is the best solver, and the user submits it. An experiment builds its
 own solver in `scratch/<NN>_<name>/`.
 
-An experiment accepts its solver if both of these hold, on the same instances as the best
-solver:
+An experiment accepts its solver if all of these hold:
 
-- It prints a valid order for each instance, and each run ends in less than 4.5 s on this
-  Mac.
-- Its mean points are higher than those of the best solver, by more than two standard
-  errors of the difference for each instance.
+- The standard check passes.
+- In a confirm pass, it prints a valid order for each instance, and each run ends in less
+  than 4.5 s on this Mac.
+- In that pass, its mean points are higher than those of the best solver, by more than
+  two standard errors of the difference for each instance.
 
-The first solver needs only the first of the two. An accepted solver replaces
-`solver/main.cpp`.
+An accepted solver replaces `solver/main.cpp`.
 
 ## The commit
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Write the two instance sets: scratch/instances/dev (for tuning) and
-# scratch/instances/holdout (no experiment tunes on it). Same families, variants and sizes,
-# disjoint seeds. A variant is SHAPE-PREC-WIN-BUDGET (see tools/gen.py).
-# usage: bash tools/make_instances.sh
+# Write the instance sets: scratch/instances/dev (for tuning), scratch/instances/holdout
+# (no experiment tunes on it) and scratch/instances/small. dev and holdout have the same
+# families, variants and sizes, and disjoint seeds. A variant is SHAPE-PREC-WIN-BUDGET (see
+# tools/gen.py). small holds 1000 instances with at most 9 agents, each with the result of
+# the exhaustive search in <name>.brute.
+# usage: bash tools/make_instances.sh [dev|holdout|small]   (default: all three)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -50,8 +52,24 @@ write_set() {
     rm "$dir/manifest.body"
 }
 
+write_small() {
+    local dir=scratch/instances/small
+    rm -rf "$dir"
+    uv run tools/gen_small.py "$dir"
+    for f in "$dir"/*.in; do scratch/bin/brute "$f" > "${f%.in}.brute"; done
+}
+
+build() {
+    g++-14 -std=c++20 -O2 -Wall -Wextra -o "scratch/bin/$1" "tools/$1.cpp" 2>&1 \
+        | { grep -v 'overriding deployment version' || true; }
+}
+
 mkdir -p scratch/bin
-g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/random_valid tools/random_valid.cpp 2>&1 \
-    | { grep -v 'overriding deployment version' || true; }
-write_set dev 1000
-write_set holdout 2000
+build random_valid
+build brute
+case "${1:-all}" in
+    dev) write_set dev 1000 ;;
+    holdout) write_set holdout 2000 ;;
+    small) write_small ;;
+    all) write_set dev 1000; write_set holdout 2000; write_small ;;
+esac
