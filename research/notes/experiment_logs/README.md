@@ -99,6 +99,9 @@ An accepted solver replaces `solver/main.cpp`.
 Work on the branch `autoresearch`. If it does not exist, create it from `main`:
 `git switch -c autoresearch main`.
 
+Before the commit, clean `scratch/<NN>_<name>/`: delete each draft and each output that the
+**Runs** line does not need, and move code that a second experiment needs to `tools/`.
+
 End each experiment with one commit. Add only the files of the experiment: its log, and
 what it changed in `solver/`, `tools/` and `research/`. The message is the name of the
 experiment and its answer:

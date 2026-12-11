@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "scratch/bin"
 SMALL = ROOT / "scratch/instances/small"
 DEV = ROOT / "scratch/instances/dev"
-WORK = ROOT / "scratch/check"
+WORK = ROOT / "scratch/runs/check"
 SIZE_LIMIT = 64 * 1024
 
 
