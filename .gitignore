@@ -1,0 +1,20 @@
+.DS_Store
+handoff.md
+scratch/
+skills-lock.json
+*.local.*
+
+research/code_sources/
+research/papers/*.pdf
+research/papers/*.md
+!research/papers/bibliography_index.md
+
+# C++ build files outside scratch/
+*.o
+*.dSYM/
+a.out
+
+# Python helpers
+__pycache__/
+*.py[cod]
+.venv/
