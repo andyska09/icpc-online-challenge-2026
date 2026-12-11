@@ -14,6 +14,8 @@ def read(path):
 
 
 def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
     base, new = read(sys.argv[1]), read(sys.argv[2])
     diffs = defaultdict(list)
     for name, row in base.items():

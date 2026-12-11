@@ -24,6 +24,8 @@ def run(job):
 
 
 def main():
+    if sys.argv[1:2] in ([], ["--help"]):
+        sys.exit(__doc__)
     binary, settings = sys.argv[1], sys.argv[2:]
     (ROOT / "scratch/runs/look").mkdir(exist_ok=True)
     jobs = [(binary, args, instance) for args in settings for instance in INSTANCES]

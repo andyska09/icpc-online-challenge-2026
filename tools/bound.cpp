@@ -1,5 +1,3 @@
-// Upper bound on the points of one instance: bound INSTANCE.
-// The proof is in research/notes/points_bound.md.
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -11,8 +9,6 @@
 
 constexpr double INF = std::numeric_limits<double>::infinity();
 
-// Hungarian method on a square cost matrix a (1-indexed, row-major, size (m+1)^2).
-// Returns row[j]: the row that column j gets, for the least total cost.
 std::vector<int> least_cost_assignment(const std::vector<double>& a, int m) {
     std::vector<double> u(m + 1), v(m + 1), minv(m + 1);
     std::vector<int> row(m + 1), way(m + 1);
@@ -81,17 +77,14 @@ int main(int argc, char** argv) {
         context += o[a];
     }
 
-    // nb is the bound on ln((Q+G)/U) - 0.002 E. With N = 1 it is exactly 0, also when U = 0.
     double nb = 0, g0 = 0, assignment = 0, gap = 0;
     const double u = qsum + 100.0 * (n - 1);
     const bool any_gain = std::any_of(s.begin(), s.end(), [](double x) { return x > 0; });
     if (n >= 2 && qsum == 0 && !any_gain) nb = -INF;
     if (n >= 2 && (qsum > 0 || any_gain)) {
-        // F(lam) = -ln lam - 1 + lam Q + A(lam) bounds ln(Q+G) - 0.002 E for every lam = 1/(Q+G0) > 0.
-        // The least F lies in [lo, hi]: the note proves it, with the 0.001 step of the input reals.
         const int m = n + 1;
         const double lo = 1 / u, hi = 1 / std::max(qsum, 1e-3);
-        struct Line { double c, d; };  // F >= -ln lam - 1 + lam c - d for each assignment found
+        struct Line { double c, d; };
         std::vector<Line> lines;
         auto model = [&](double lam) {
             double top = -INF;
@@ -116,8 +109,6 @@ int main(int argc, char** argv) {
             if (f < best) best = f, g0 = 1 / lam - qsum, assignment = lam * g - 0.002 * e;
             lines.push_back({qsum + g, 0.002 * e});
 
-            // The model is convex, so its least value is at a bracket end, at the stationary
-            // point 1/c of one line, or where two lines cross.
             std::vector<double> candidates = {lo, hi};
             for (std::size_t x = 0; x < lines.size(); ++x) {
                 if (lines[x].c > 0) candidates.push_back(1 / lines[x].c);

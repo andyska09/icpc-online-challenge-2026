@@ -17,9 +17,6 @@ from pathlib import Path
 
 import numpy as np
 
-# Weight of the spread of each log term over random valid orders. The terms with the top
-# weight keep their full spread, and the smallest of them sets the level. Each other term
-# shrinks to weight * level.
 FAMILIES = {
     'gain': {'gain': 1.0, 'cost': 0.2, 'risk': 0.2},
     'cost': {'gain': 0.2, 'cost': 1.0, 'risk': 0.2},
@@ -36,7 +33,6 @@ def log_uniform(rng, lo, hi, size):
     return np.exp(rng.uniform(np.log(lo), np.log(hi), size))
 
 
-# Shapes: two matrices of goodness in [0, 1]. S = 100 * good_s, R = 1 - good_r.
 
 def shape_uniform(rng, n, roles):
     return rng.random((n, n)), rng.random((n, n))
@@ -52,7 +48,6 @@ def shape_block(rng, n, roles):
 
 
 def shape_sparse(rng, n, roles):
-    """Most transitions bad, about 5 good successors per agent."""
 
     def one():
         x = 0.1 * rng.random((n, n))
@@ -64,12 +59,10 @@ def shape_sparse(rng, n, roles):
 
 
 def shape_corr(rng, n, roles):
-    """A high gain comes with a high risk."""
     x = rng.random((n, n))
     return x, 1 - np.clip(x + rng.normal(0, 0.15, (n, n)), 0, 1)
 
 
-# Agents: Q, O, p_in, p_out.
 
 def agents_iid(rng, n, roles):
     q = rng.uniform(0, rng.uniform(5, 100), n)
@@ -89,7 +82,6 @@ def agents_role(rng, n, roles):
     return q, per_role(10, 50000), per_role(1, 10000), per_role(1, 10000)
 
 
-# Precedence: pairs (i, j) of planted positions, i < j.
 
 def sample(rng, candidates, m):
     candidates = sorted(candidates)
@@ -138,7 +130,6 @@ def prec_local(rng, n):
     return sample(rng, candidates, n)
 
 
-# Position intervals around the planted positions pos (1-based).
 
 def win_full(rng, pos, n):
     return np.ones(n, dtype=np.int64), np.full(n, n, dtype=np.int64)
@@ -158,7 +149,6 @@ def win_pin(rng, pos, n):
 
 
 def win_pinned(rng, pos, n):
-    """All free, but the first, the last and about 3% of the agents are fixed."""
     lo, hi = win_full(rng, pos, n)
     fixed = (pos == 1) | (pos == n) | (rng.random(n) < 0.03)
     lo[fixed] = hi[fixed] = pos[fixed]
@@ -174,7 +164,6 @@ def win_mixed(rng, pos, n):
     return lo, hi
 
 
-# Budget from the cost of the planted order (ch) and of the cost-greedy order (cc <= ch).
 BUDGETS = {
     'loose': lambda ch, cc: ch * 10,
     'mid': lambda ch, cc: ch * 5 // 3,
@@ -198,7 +187,6 @@ def costs(orders, l0, o, pin, pout):
 
 
 def cost_greedy(order, o, pin, adj, lo, hi):
-    """Swap neighbours while it lowers the cost and keeps the order valid."""
     order = order.copy()
     changed = True
     while changed:
@@ -214,7 +202,6 @@ def cost_greedy(order, o, pin, adj, lo, hi):
 
 
 def cost_inputs(k, o_full, l0_full):
-    """Shrink the part of the cost that the order changes: shorter outputs, longer request."""
     return np.rint(k * o_full).astype(np.int64), int(round(MAX_L0 - k * (MAX_L0 - l0_full)))
 
 
@@ -225,7 +212,6 @@ def path_spreads(q, s, r, orders):
 
 
 def calibrate(weights, full, cost_spread):
-    """Factors for S and R and the cost knob k, so that each spread meets its target."""
     top = max(weights.values())
     level = min(full[t] for t in weights if weights[t] == top)
     target = {t: weights[t] * level for t in weights}
@@ -240,7 +226,6 @@ def calibrate(weights, full, cost_spread):
 
 
 def shrink(x, k):
-    """Pull the values off the diagonal toward their mean by the factor k."""
     off = ~np.eye(len(x), dtype=bool)
     m = x[off].mean()
     y = m + k * (x - m)
@@ -274,6 +259,8 @@ def sample_valid(prefix, seed, count):
 
 
 def main():
+    if len(sys.argv) < 6:
+        sys.exit(__doc__)
     family, variant, prefix = sys.argv[1], sys.argv[2], sys.argv[5]
     n, seed = int(sys.argv[3]), int(sys.argv[4])
     shape, prec, win, budget_kind = variant.split('-')
@@ -303,8 +290,6 @@ def main():
         ch, cc = int(costs(planted, l0, o, pin, pout)), int(costs(greedy, l0, o, pin, pout))
         return min(MAX_BUDGET, BUDGETS[budget_kind](ch, cc))
 
-    # The valid orders hardly change with the cost knob (the budget follows the costs of the
-    # planted and greedy orders), so one sample of them serves the whole calibration.
     greedy_full = cost_greedy(planted, o_full, pin, adj, lo, hi)
     write(prefix, budget_for(o_full, l0_full, greedy_full), l0_full, q, o_full, pin, pout, s, r,
           edges, lo, hi, greedy_full, trim)

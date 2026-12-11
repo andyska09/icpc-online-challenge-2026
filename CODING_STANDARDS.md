@@ -5,11 +5,9 @@ The rules for code and tests in this repo. `/code-review` checks a diff against 
 ## Code style
 
 - Blunt, minimal code. Ideally one file readable top to bottom. KISS and DRY.
-- Comments: as few as possible. Write one only where the code cannot say it itself: a
-  constraint, a non-obvious reason, a trap. Never restate what the line does.
-- **Comments say what the code does now.** No history and no sources in code: git keeps
-  the history, and `research/sources.md` keeps the sources. Only a licence notice that
-  outside code needs stays in the code.
+- **No comments and no docstrings.** `tools/check_comments.py` fails on one. Just design and write better code. If a rule must hold, write a test for it.
+  Three things stay: a `#!` line, the `# ///` block that names the packages of a script, and
+  the docstring of a script that prints it as its `--help` text.
 
 ## A solver
 

@@ -2,7 +2,7 @@
 
 uv run tools/check_solver.py FILE.cpp
 
-The tests: the file builds without a warning and is below 64 KB. On the 1000 small instances every order is
+The tests: the file builds without a warning, is below 64 KB, and has no comment and no `__builtin_`. On the 1000 small instances every order is
 valid and has the points of the exhaustive search. On the dev set every order is valid. A build with the
 address and undefined-behaviour sanitizers reports nothing.
 """
@@ -12,6 +12,8 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from check_comments import lines_of
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "scratch/bin"
@@ -28,7 +30,6 @@ def build(compiler, source, binary):
 
 
 def run(binary, instance, limit):
-    """The fields of the scorer, plus `clean`: the solver ended with code 0 and wrote nothing to stderr."""
     output = WORK / (instance.stem + ".out")
     with open(instance) as stdin, open(output, "w") as stdout:
         done = subprocess.run([binary, str(limit)], stdin=stdin, stdout=stdout, stderr=subprocess.PIPE)
@@ -39,6 +40,8 @@ def run(binary, instance, limit):
 
 
 def main():
+    if sys.argv[1:2] in ([], ["--help"]):
+        sys.exit(__doc__)
     source = Path(sys.argv[1])
     passed_all = True
 
@@ -50,6 +53,9 @@ def main():
     built, warnings = build(["g++-14", "-std=c++20", "-O2", "-Wall", "-Wextra"], source, BIN / "check_release")
     line(f"builds with g++-14, warnings: {len(warnings)}", built and not warnings)
     line(f"size {source.stat().st_size} bytes, limit {SIZE_LIMIT}", source.stat().st_size < SIZE_LIMIT)
+    comments = len(lines_of(source))
+    line(f"comments: {comments}, CODING_STANDARDS.md allows none", not comments)
+    line("standard library only: no __builtin_", "__builtin_" not in source.read_text())
     with_sanitizers = ["clang++", "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined"]
     sanitized, _ = build(with_sanitizers, source, BIN / "check_san")
     line("builds with the sanitizers", sanitized)

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Builds a solver, runs it on dev instances and compares it with the best solver.
-# usage: bash tools/measure.sh screen|confirm FILE.cpp NAME [solver arguments after the time limit, screen only]
-# screen:  the instances with N >= 200, with a time limit of 2 s.
-# confirm: all instances, with the time limit of the file.
-# The result goes to scratch/runs/<step>/NAME.tsv. The name `best` is the best solver.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 step="$1" file="$2" name="$3"

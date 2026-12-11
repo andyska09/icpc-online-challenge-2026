@@ -50,6 +50,8 @@ def leaders():
 
 
 def main():
+    if sys.argv[1:2] == ["--help"]:
+        sys.exit(__doc__)
     names = sys.argv[1:] or ["main", "second", "third"]
     print("| solver | " + " | ".join(FAMILIES) + " | all | runs with 0 points | longest run | file size |")
     print("|:--|" + "--:|" * (len(FAMILIES) + 4))

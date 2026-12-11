@@ -91,6 +91,8 @@ def check(text):
 
 
 def main():
+    if sys.argv[1:2] in ([], ["--help"]):
+        sys.exit(__doc__)
     failed = False
     for path in sys.argv[1:]:
         try:

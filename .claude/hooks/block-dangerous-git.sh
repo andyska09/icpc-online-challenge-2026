@@ -27,8 +27,12 @@ for pattern in "${DANGEROUS_PATTERNS[@]}"; do
   fi
 done
 
+if echo "$COMMAND" | grep -qE '(^|[;&|(]) *python3?( |$)'; then
+  echo "BLOCKED: '$COMMAND' runs Python without 'uv run'. CLAUDE.md: run Python through 'uv run'." >&2
+  exit 2
+fi
+
 if echo "$COMMAND" | grep -qE "${GIT}commit( |$)"; then
-  # The branch is read before the command runs, so a switch in the same command does not count.
   if echo "$COMMAND" | grep -qE "${GIT}(switch|checkout)( |$)"; then
     echo "BLOCKED: '$COMMAND' switches a branch and commits in one command. Run the switch first, then commit in a separate command." >&2
     exit 2
@@ -36,6 +40,10 @@ if echo "$COMMAND" | grep -qE "${GIT}commit( |$)"; then
   BRANCH=$(git -C "${CWD:-${CLAUDE_PROJECT_DIR:-.}}" branch --show-current 2>/dev/null)
   if [ "$BRANCH" != "autoresearch" ]; then
     echo "BLOCKED: '$COMMAND' commits on the branch '$BRANCH'. The user allows commits only on the branch 'autoresearch'." >&2
+    exit 2
+  fi
+  if ! FOUND=$(cd "$(dirname "$0")/../.." && uv run tools/check_comments.py 2>&1); then
+    echo "BLOCKED: CODING_STANDARDS.md allows no comment and no docstring. Remove these: $(echo "$FOUND" | tr '\n' ' ')" >&2
     exit 2
   fi
 fi

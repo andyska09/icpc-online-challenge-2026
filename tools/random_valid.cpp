@@ -1,10 +1,3 @@
-// Random valid orders: a long random walk from a valid start order. Each step moves one
-// agent or swaps two, and the walk takes the step only if the order stays valid (precedence,
-// intervals, budget). The steps are symmetric, so the walk samples the valid orders that it
-// can reach uniformly.
-//
-// usage: random_valid INSTANCE START_ORDER SEED COUNT
-// prints COUNT orders, one per line, 1-based agent ids.
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -20,7 +13,7 @@ struct Instance {
     std::vector<long long> o, pin, pout;
     std::vector<int> lo, hi;
     std::vector<std::pair<int, int>> edges;
-    std::vector<char> adj;  // adj[u * n + v]: u must run before v
+    std::vector<char> adj;
 };
 
 Instance read_instance(const char* path) {
@@ -48,7 +41,7 @@ Instance read_instance(const char* path) {
 
 struct Walk {
     const Instance& a;
-    std::vector<int> order, pos;  // 0-based agents and indices; position = index + 1
+    std::vector<int> order, pos;
     long long cost = 0;
 
     bool before(int u, int v) const { return a.adj[static_cast<size_t>(u) * a.n + v]; }
@@ -73,7 +66,6 @@ struct Walk {
         for (int k = from; k <= to; ++k) pos[order[k]] = k;
     }
 
-    // Move the agent at index p to index q; the agents between shift by one.
     bool try_move(int p, int q) {
         const int x = order[p];
         if (!fits(x, q)) return false;
@@ -98,7 +90,6 @@ struct Walk {
         return true;
     }
 
-    // Swap the agents at indices p < q.
     bool try_swap(int p, int q) {
         const int x = order[p], y = order[q];
         if (!fits(x, q) || !fits(y, p) || before(x, y)) return false;
@@ -152,7 +143,6 @@ int main(int argc, char** argv) {
         if (q < 0 || q >= n || q == p) return false;
         return rng() % 2 ? w.try_move(p, q) : w.try_swap(std::min(p, q), std::max(p, q));
     };
-    // Between two printed orders: n accepted steps, or at most 50 n tries.
     auto advance = [&]() {
         long long accepted = 0;
         for (long long tries = 0; tries < 50LL * n && accepted < n; ++tries) accepted += attempt();

@@ -13,7 +13,7 @@
 using namespace std;
 using ll = long long;
 
-double TIME_LIMIT = 4.3;  // seconds from the start; the judge allows 5 s
+double TIME_LIMIT = 4.3;
 
 const auto START = chrono::steady_clock::now();
 double elapsed() { return chrono::duration<double>(chrono::steady_clock::now() - START).count(); }
@@ -33,7 +33,6 @@ struct Reader {
         while (digit()) v = v * 10 + (buf[p++] - '0');
         return v;
     }
-    // A real in thousandths. The format allows at most 3 digits after the point, so this is exact.
     ll milli() {
         ll v = integer() * 1000;
         if (p < buf.size() && buf[p] == '.') {
@@ -44,14 +43,13 @@ struct Reader {
     }
 };
 
-// Agents and positions are 0-based.
 int n;
 ll L0, B;
-vector<ll> Q, O, pin, pout;  // Q in thousandths
-vector<int> S, R;            // n*n, in thousandths
+vector<ll> Q, O, pin, pout;
+vector<int> S, R;
 vector<vector<int>> succ, pred;
-vector<char> edge;           // edge[u*n+v]: u must run before v
-vector<int> lo, hi;          // allowed positions, tightened by the precedence constraints
+vector<char> edge;
+vector<int> lo, hi;
 
 void read_input() {
     Reader in;
@@ -73,7 +71,6 @@ void read_input() {
     for (int i = 0; i < n; ++i) lo[i] = int(in.integer()) - 1, hi[i] = int(in.integer()) - 1;
 }
 
-// u -> v forces pos(v) >= lo[u] + 1 and pos(u) <= hi[v] - 1, so every valid order keeps the tightened intervals.
 void tighten() {
     vector<int> waiting(n), topo;
     for (int v = 0; v < n; ++v) {
@@ -89,7 +86,6 @@ void tighten() {
         for (int v : succ[*u]) hi[*u] = min(hi[*u], hi[v] - 1);
 }
 
-// Smith's rule: putting a before b gives the lower Cost iff O_a * pin_b < O_b * pin_a.
 bool smith_less(int a, int b) { return O[a] * pin[b] < O[b] * pin[a]; }
 
 ll cost_of(const vector<int>& order) {
@@ -98,9 +94,6 @@ ll cost_of(const vector<int>& order) {
     return cost;
 }
 
-// Fills positions 0..n-1 in turn with the Smith-best agent that keeps the rest feasible.
-// The rest fits in positions k+1.. iff the chosen agent has hi <= last, where [k, last] is the first window
-// that the agents due in it fill exactly (Hall's condition). The earliest-deadline agent always qualifies.
 vector<int> build_order() {
     vector<int> order, waiting(n), due(n);
     vector<char> placed(n, 0);
@@ -117,7 +110,7 @@ vector<int> build_order() {
             if (placed[v] || waiting[v] || lo[v] > k || hi[v] > last) continue;
             if (best < 0 || smith_less(v, best) || (!smith_less(best, v) && hi[v] < hi[best])) best = v;
         }
-        if (best < 0) best = int(find(placed.begin(), placed.end(), 0) - placed.begin());  // only on an illegal input
+        if (best < 0) best = int(find(placed.begin(), placed.end(), 0) - placed.begin());
         placed[best] = 1;
         order.push_back(best);
         for (int w : succ[best]) --waiting[w];
@@ -125,10 +118,8 @@ vector<int> build_order() {
     return order;
 }
 
-// A move keeps the order valid: it checks the precedence constraints and the interval of every agent that moves.
 constexpr ll INVALID = 1LL << 62;
 
-// The Cost change when the agent at position i moves to position j and the agents between shift by one.
 ll insert_delta(const vector<int>& order, int i, int j) {
     const int x = order[i];
     if (j < lo[x] || j > hi[x]) return INVALID;
@@ -151,7 +142,6 @@ void insert_move(vector<int>& order, int i, int j) {
     else rotate(order.begin() + j, order.begin() + i, order.begin() + i + 1);
 }
 
-// The Cost change when the agents at positions i and j trade places.
 ll swap_delta(const vector<int>& order, int i, int j) {
     if (i > j) swap(i, j);
     const int x = order[i], y = order[j];
@@ -165,13 +155,11 @@ ll swap_delta(const vector<int>& order, int i, int j) {
     return pin[x] * sum_o - O[x] * sum_p + O[y] * sum_p - pin[y] * sum_o + O[y] * pin[x] - O[x] * pin[y];
 }
 
-// Simulated annealing on Cost alone, until Cost <= B or the time runs out.
-// The end temperature is tiny: agents with small O and p decide the last units of Cost, and B can be that tight.
 vector<int> repair(vector<int> order) {
     if (n < 2) return order;
     mt19937 rng(20261222);
     uniform_real_distribution<double> unit(0, 1);
-    auto draw = [&](int& i, int& j) {  // mostly short moves
+    auto draw = [&](int& i, int& j) {
         i = int(rng() % n);
         const int reach = rng() % 8 ? min(n - 1, 30) : n - 1;
         j = i + (rng() % 2 ? 1 : -1) * (1 + int(rng() % reach));
@@ -207,9 +195,8 @@ vector<int> repair(vector<int> order) {
     return best;
 }
 
-vector<char> arc_ok;  // arc_ok[a*n+b]: b can stand right after a in some order that keeps the constraints
+vector<char> arc_ok;
 
-// Keeps only the direct precedence constraints (no agent must stand between the two) and fills arc_ok.
 void reduce_edges() {
     const int words = (n + 63) / 64;
     vector<int> waiting(n), topo;
@@ -220,7 +207,7 @@ void reduce_edges() {
     for (size_t k = 0; k < topo.size(); ++k)
         for (int v : succ[topo[k]])
             if (!--waiting[v]) topo.push_back(v);
-    vector<uint64_t> reach(size_t(n) * words), far(size_t(n) * words);  // after u; after u with an agent between
+    vector<uint64_t> reach(size_t(n) * words), far(size_t(n) * words);
     auto has = [&](const vector<uint64_t>& set, int u, int v) { return set[size_t(u) * words + (v >> 6)] >> (v & 63) & 1; };
     for (auto it = topo.rbegin(); it != topo.rend(); ++it) {
         const int u = *it;
@@ -244,15 +231,13 @@ void reduce_edges() {
             arc_ok[a * n + b] = a != b && !has(reach, b, a) && !has(far, a, b) && max(lo[a], lo[b] - 1) <= min(hi[a], hi[b] - 1);
 }
 
-constexpr int MAX_RUN = 3;  // longest run that a plain move shifts
+constexpr int MAX_RUN = 3;
 
-// The search state: the order with what the O(1) updates need.
 struct State {
     vector<int> ord, pos;
-    vector<ll> pre_o, pre_p;  // sums of O and pin over the positions before k
-    // Bit k of stuck_lo[s-1]: the agent at position k cannot move s positions to the left. stuck_hi: to the right.
+    vector<ll> pre_o, pre_p;
     vector<uint64_t> stuck_lo[MAX_RUN], stuck_hi[MAX_RUN];
-    ll G = 0, E = 0, C = 0;  // gain and risk in thousandths, exact Cost
+    ll G = 0, E = 0, C = 0;
 
     void build(const vector<int>& order) {
         ord = order;
@@ -277,7 +262,6 @@ struct State {
             }
         }
     }
-    // First position >= from with its bit set, or n.
     int next_set(const vector<uint64_t>& bits, int from) const {
         if (from >= n) return n;
         for (int w = from >> 6; w < int(bits.size()); ++w) {
@@ -286,7 +270,6 @@ struct State {
         }
         return n;
     }
-    // Last position <= from with its bit set, or -1.
     int prev_set(const vector<uint64_t>& bits, int from) const {
         if (from < 0) return -1;
         for (int w = from >> 6; w >= 0; --w) {
@@ -299,7 +282,6 @@ struct State {
 
 ll Q_SUM;
 
-// ln(points) without its constant part.
 double value_of(ll G, ll E, ll C) {
     return log(max(double(Q_SUM + G), 1e-9)) - 2e-6 * double(E) - double(C) / double(B);
 }
@@ -308,7 +290,6 @@ struct Delta {
     ll g, e, c;
 };
 
-// The agents at positions i < j trade places.
 Delta swap_change(const State& st, int i, int j) {
     const int* ord = st.ord.data();
     const int a = ord[i], b = ord[j];
@@ -336,7 +317,6 @@ bool swap_valid(const State& st, int i, int j) {
     return true;
 }
 
-// The run X = [i..j] and the run Y = [j+1..k] trade places.
 Delta block_change(const State& st, int i, int j, int k) {
     const int* ord = st.ord.data();
     const int x0 = ord[i], x1 = ord[j], y0 = ord[j + 1], y1 = ord[k];
@@ -372,8 +352,6 @@ bool block_valid(const State& st, int i, int j, int k) {
     return true;
 }
 
-// The run of len agents that starts at position i can start at every position in [first, last], and only there,
-// when the agents that it passes shift by len.
 void run_range(const State& st, int i, int len, int& first, int& last) {
     const int end = i + len - 1;
     first = st.prev_set(st.stuck_hi[len - 1], i - 1) + 1;
@@ -399,16 +377,14 @@ struct Rng {
     int below(int m) { return int((next() >> 32) * uint64_t(m) >> 32); }
 };
 
-ll MOVES = 0;  // tried moves of the last search, for the speed report of a test
+ll MOVES = 0;
 
-double HOT = 0.3, COLD = 0.001;  // start and end temperature, as a share of the mean change of a valid move
-int LIST_SIZE = 8;               // partners in the list of each agent
-int LIST_SHARE = 50;             // percent of the moves that come from the lists
-double COST_WEIGHT = 1.0;        // weight of the cost penalty of an arc in the lists
-int ADAPT = 1;                   // 1: the share of the list moves follows how often they change the order
+double HOT = 0.3, COLD = 0.001;
+int LIST_SIZE = 8;
+int LIST_SHARE = 50;
+double COST_WEIGHT = 1.0;
+int ADAPT = 1;
 
-// penalty[a*n+b]: the least extra Cost / B over Smith's order when b stands right after a.
-// An agent with a ratio between the two stands before a or after b, and pays for one of them.
 vector<double> penalty;
 
 void build_penalty() {
@@ -435,7 +411,6 @@ void build_penalty() {
     }
 }
 
-// The best followers and the best leaders of each agent, by arc weight minus cost penalty.
 vector<int> next_of, prev_of, next_count, prev_count;
 
 void build_lists(ll G) {
@@ -462,9 +437,6 @@ void build_lists(ll G) {
     }
 }
 
-// Simulated annealing on the points from a valid order. The budget and the constraints hold after every move.
-// Plain moves: swap two agents, move a run of 1 to 3 agents inside its valid range.
-// List moves: two runs trade places so that an agent gets a follower from its list.
 vector<int> anneal(const vector<int>& start) {
     State st;
     st.build(start);
@@ -529,7 +501,6 @@ vector<int> anneal(const vector<int>& start) {
         const bool from_list = kind < list_share;
         ++tried[from_list];
         if (from_list) {
-            // Make the arc a -> b. The third cut comes from a short run or from a second list.
             const int a = rng.below(n);
             if (!next_count[a]) continue;
             const int b = next_of[size_t(a) * LIST_SIZE + int(((r >> 24) & 255) * next_count[a] >> 8)];
@@ -587,7 +558,6 @@ vector<int> anneal(const vector<int>& start) {
             sure = true;
         }
         if (st.C + d.c > B) continue;
-        // ln(1 + x) <= x, so a move that fails this cheap test fails the exact test too.
         if (double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b < threshold) continue;
         const double next = value_of(st.G + d.g, st.E + d.e, st.C + d.c);
         if (next - cur < threshold) continue;

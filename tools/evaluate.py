@@ -3,6 +3,7 @@
 uv run tools/evaluate.py SOLVER_BINARY SET_DIR RESULT_TSV [--jobs 8] [--min-n 0] [-- solver args]
 
 A lock file lets only one pass run at a time, so that timed runs keep 8 quiet cores.
+macOS checks a new binary at its first start for about 0.3 s, so one short run comes before the timed runs.
 """
 import argparse
 import csv
@@ -42,7 +43,7 @@ def run_one(solver, solver_args, row, set_dir, out_dir):
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("solver")
     parser.add_argument("set_dir", type=Path)
     parser.add_argument("result", type=Path)
@@ -57,7 +58,6 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(ROOT / "scratch/evaluate.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        # macOS checks a new binary at its first start, which takes about 0.3 s. One short run pays for it.
         with open(ROOT / "samples/01.in") as sample:
             subprocess.run([args.solver, "0.05"], stdin=sample, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with ThreadPoolExecutor(args.jobs) as pool:

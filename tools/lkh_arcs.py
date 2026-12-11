@@ -11,6 +11,8 @@ import elkai
 
 
 def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
     tokens = open(sys.argv[1]).read().split()
     g0 = float(sys.argv[2])
     runs = int(sys.argv[3]) if len(sys.argv) > 3 else 1

@@ -1,14 +1,7 @@
 #!/usr/bin/env bash
-# Write the instance sets: scratch/instances/dev (for tuning), scratch/instances/holdout
-# (no experiment tunes on it) and scratch/instances/small. dev and holdout have the same
-# families, variants and sizes, and disjoint seeds. A variant is SHAPE-PREC-WIN-BUDGET (see
-# tools/gen.py). small holds 1000 instances with at most 9 agents, each with the result of
-# the exhaustive search in <name>.brute.
-# usage: bash tools/make_instances.sh [dev|holdout|small]   (default: all three)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# 45 instances for each family, more of them at the large sizes.
 SIZES="10 10 10 20 20 20 20 50 50 50 50 50 100 100 100 100 100 100
        200 200 200 200 200 200 200 200 350 350 350 350 350 350 350 350 350
        500 500 500 500 500 500 500 500 500 500"
@@ -30,7 +23,6 @@ variants() {
     esac
 }
 
-# Prints one line for each instance: family variant N seed.
 plan() {
     local seed=$1
     for family in gain cost risk mixed; do

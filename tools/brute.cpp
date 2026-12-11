@@ -1,5 +1,3 @@
-// Exhaustive search over all orders of an instance with N <= 10: brute INSTANCE.
-// The points come from the formulas of research/notes/points_bound.md, not from the scorer.
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -40,7 +38,6 @@ int main(int argc, char** argv) {
     std::vector<int> left(n), right(n);
     for (int i = 0; i < n; ++i) in >> left[i] >> right[i];
 
-    // Cost = c0 + sum of O_a * pin_b over the pairs with a before b.
     long long c0 = 0;
     for (int i = 0; i < n; ++i) c0 += l0 * pin[i] + pout[i] * o[i];
     const long double u = qsum + 100.0L * (n - 1);
@@ -71,7 +68,6 @@ int main(int argc, char** argv) {
             for (int h = k + 1; h < n; ++h) cost += o[order[k]] * pin[order[h]];
         long double g = 0, e = 0;
         for (int k = 0; k + 1 < n; ++k) g += s[order[k]][order[k + 1]], e += r[order[k]][order[k + 1]];
-        // With U = 0 the quality factor is 1 by the statement, so its logarithm is 0.
         const long double nb = (u == 0 ? 0 : std::log((qsum + g) / u)) - 0.002L * e;
         nb_all = std::max(nb_all, nb);
         cost_min_all = std::min(cost_min_all, cost);
