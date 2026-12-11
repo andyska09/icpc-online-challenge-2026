@@ -51,6 +51,9 @@ We must win. So keep this mindset in both modes:
    use the methods and tools of that field, and prove each result with a check that is not
    us.
 4. Go the extra mile, with my permission.
+5. Act as if the time to build is no limit. If no library does the job, or the software
+   that we have is too slow, write it or make it faster. Do this only when there is no
+   other option: do not rebuild a thing without a reason.
 
 These stay mine in both modes:
 
@@ -91,6 +94,14 @@ scratch/bin/local_scorer <instance> <output>
 
 `g++-14` prints `clang: warning: overriding deployment version` at each build. Ignore
 that line.
+
+One more build finds errors that the normal build hides: a wrong index, a memory error,
+an overflow. It is slow, so run the tests of a solver on it with a short time limit. It
+uses Apple `clang++`, because `g++-14` on this Mac has no sanitizer library.
+
+```bash
+clang++ -std=c++20 -O1 -g -fsanitize=address,undefined -o scratch/bin/<name>_san <file>.cpp
+```
 
 ## For Codex
 
