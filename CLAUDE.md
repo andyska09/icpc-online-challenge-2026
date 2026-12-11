@@ -73,7 +73,9 @@ Everything stays under the repo root, `handoff.md` included.
 - `solver/main.cpp`: the best solver. I submit this file.
 - `tools/`: code that more than one experiment uses.
 - `scratch/` (gitignored): all other things that the work makes, such as scripts, binaries,
-  instances and outputs. Use it in place of `/tmp` and a session scratchpad.
+  instances and outputs. Use it in place of `/tmp` and a session scratchpad. It holds `bin/`,
+  `instances/`, `runs/` and one folder for each experiment, `scratch/<NN>_<name>/`. Nothing
+  else.
 - [research/sources.md](research/sources.md): the index of the papers, pages and code that
   we use. Add a row for each new source.
 - `research/notes/`: the task description, the experiment logs, and one file for each
