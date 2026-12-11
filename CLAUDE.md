@@ -42,6 +42,8 @@ file. I stage and commit: use git only to read.
 `autoresearch`. You pick the question, write the design, build what it needs, run it, log
 the answer and commit. Then you start the next experiment. The
 [README of the experiment logs](research/notes/experiment_logs/README.md) says how.
+A session ends when I leave, and its helpers and runs end with it. When I say `wrap up`:
+start nothing new, let the timed run end, stop the helpers, update `handoff.md`, and stop.
 
 We must win. So keep this mindset in both modes:
 
@@ -104,11 +106,6 @@ uses Apple `clang++`, because `g++-14` on this Mac has no sanitizer library.
 ```bash
 clang++ -std=c++20 -O1 -g -fsanitize=address,undefined -o scratch/bin/<name>_san <file>.cpp
 ```
-
-## For Codex
-
-Edit only the named file. Do not run tests. Stop after the edit, summarize it, and wait
-for approval before you touch another file. The only exception: I tell you to run wild.
 
 ## Agent skills
 

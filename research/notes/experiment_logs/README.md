@@ -82,7 +82,7 @@ bash tools/measure.sh confirm <file>.cpp <name>
 ## The best solver
 
 `solver/main.cpp` is the best solver, and the user submits it. An experiment builds its
-own solver in `scratch/<NN>_<name>/`.
+own solver in `scratch/<NN>_<name>/`: one file, and a variant is an argument of it.
 
 An experiment accepts its solver if all of these hold:
 
