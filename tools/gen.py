@@ -7,6 +7,7 @@
 usage: uv run tools/gen.py FAMILY VARIANT N SEED OUT_PREFIX
 
 VARIANT is SHAPE-PREC-WIN-BUDGET, for example block-layers-pinned-tight.
+FAMILY is gain, cost, risk, mixed or plain. plain keeps the full spread of all three terms.
 Writes OUT_PREFIX.in and OUT_PREFIX.hidden and prints one manifest row:
 file, family, variant, N, M, budget kind, seed.
 Needs scratch/bin/random_valid (built from tools/random_valid.cpp).
@@ -22,6 +23,7 @@ FAMILIES = {
     'cost': {'gain': 0.2, 'cost': 1.0, 'risk': 0.2},
     'risk': {'gain': 0.2, 'cost': 0.2, 'risk': 1.0},
     'mixed': {'gain': 1.0, 'cost': 1.0, 'risk': 1.0},
+    'plain': None,
 }
 CALIBRATION_ORDERS = 200
 MAX_BUDGET = 10**15
@@ -56,6 +58,14 @@ def shape_sparse(rng, n, roles):
         return x
 
     return one(), one()
+
+
+def shape_safe(rng, n, roles):
+    return rng.random((n, n)), shape_sparse(rng, n, roles)[1]
+
+
+def shape_needle(rng, n, roles):
+    return shape_sparse(rng, n, roles)[0], rng.random((n, n))
 
 
 def shape_corr(rng, n, roles):
@@ -172,8 +182,10 @@ BUDGETS = {
     'exact': lambda ch, cc: cc,
 }
 
-SHAPES = {'uniform': shape_uniform, 'block': shape_block, 'sparse': shape_sparse, 'corr': shape_corr}
-AGENTS = {'uniform': agents_iid, 'block': agents_role, 'sparse': agents_iid, 'corr': agents_iid}
+SHAPES = {'uniform': shape_uniform, 'block': shape_block, 'sparse': shape_sparse, 'corr': shape_corr,
+          'safe': shape_safe, 'needle': shape_needle}
+AGENTS = {'uniform': agents_iid, 'block': agents_role, 'sparse': agents_iid, 'corr': agents_iid,
+          'safe': agents_iid, 'needle': agents_iid}
 PRECS = {'none': prec_none, 'pairs': prec_pairs, 'many': prec_many, 'chains': prec_chains,
          'layers': prec_layers, 'local': prec_local}
 WINS = {'full': win_full, 'wide': win_wide, 'narrow': win_narrow, 'pinned': win_pinned,
@@ -291,17 +303,19 @@ def main():
         return min(MAX_BUDGET, BUDGETS[budget_kind](ch, cc))
 
     greedy_full = cost_greedy(planted, o_full, pin, adj, lo, hi)
-    write(prefix, budget_for(o_full, l0_full, greedy_full), l0_full, q, o_full, pin, pout, s, r,
-          edges, lo, hi, greedy_full, trim)
-    orders = sample_valid(prefix, seed + 10**6, CALIBRATION_ORDERS)
+    k_s = k_r = k_o = 1.0
+    if FAMILIES[family]:
+        write(prefix, budget_for(o_full, l0_full, greedy_full), l0_full, q, o_full, pin, pout, s, r,
+              edges, lo, hi, greedy_full, trim)
+        orders = sample_valid(prefix, seed + 10**6, CALIBRATION_ORDERS)
 
-    def cost_spread(k):
-        o, l0 = cost_inputs(k, o_full, l0_full)
-        return np.std(costs(orders, l0, o, pin, pout) / budget_for(o, l0, greedy_full))
+        def cost_spread(k):
+            o, l0 = cost_inputs(k, o_full, l0_full)
+            return np.std(costs(orders, l0, o, pin, pout) / budget_for(o, l0, greedy_full))
 
-    gain_full, risk_full = path_spreads(q, s, r, orders)
-    full = {'gain': gain_full, 'cost': cost_spread(1.0), 'risk': risk_full}
-    k_s, k_r, k_o = calibrate(FAMILIES[family], full, cost_spread)
+        gain_full, risk_full = path_spreads(q, s, r, orders)
+        full = {'gain': gain_full, 'cost': cost_spread(1.0), 'risk': risk_full}
+        k_s, k_r, k_o = calibrate(FAMILIES[family], full, cost_spread)
     s, r = shrink(s, k_s), shrink(r, k_r)
     o, l0 = cost_inputs(k_o, o_full, l0_full)
     hidden = cost_greedy(planted, o, pin, adj, lo, hi)
