@@ -151,7 +151,7 @@ D([1..y]) = D([1..x−1]) + D([x..y]) + O([1..x−1]) · P([x..y]). A reversed s
 D(rev S) = O(S)·P(S) − Σ_{a∈S} O_a·p_a − D(S). So every k-opt move costs O(k²) for D. This is
 the same principle as the move evaluation of Silva et al. (2012) for the minimum latency
 problem. A brute-force check on 2,000 random orders of up to 9 agents confirms the three
-formulas (`scratch/research/check_formulas.py`).
+formulas (`scratch/00_methods/check_formulas.py`).
 
 So:
 

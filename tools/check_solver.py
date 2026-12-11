@@ -66,7 +66,7 @@ def main():
         dev = [DEV / row["file"] for row in csv.DictReader(f, delimiter="\t")]
     WORK.mkdir(parents=True, exist_ok=True)
 
-    with open(ROOT / "scratch/evaluate.lock", "w") as lock, ThreadPoolExecutor(8) as pool:
+    with open(ROOT / "scratch/runs/evaluate.lock", "w") as lock, ThreadPoolExecutor(8) as pool:
         fcntl.flock(lock, fcntl.LOCK_EX)
         results = list(pool.map(lambda instance: run(BIN / "check_release", instance, 0.2), small))
         valid = sum(r.get("valid") == "yes" for r in results)

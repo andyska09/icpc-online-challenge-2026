@@ -56,7 +56,7 @@ def main():
         manifest = [row for row in csv.DictReader(f, delimiter="\t") if int(row["N"]) >= args.min_n]
     out_dir = args.result.with_suffix("")
     out_dir.mkdir(parents=True, exist_ok=True)
-    with open(ROOT / "scratch/evaluate.lock", "w") as lock:
+    with open(ROOT / "scratch/runs/evaluate.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         with open(ROOT / "samples/01.in") as sample:
             subprocess.run([args.solver, "0.05"], stdin=sample, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

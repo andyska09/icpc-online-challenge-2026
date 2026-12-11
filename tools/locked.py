@@ -9,6 +9,6 @@ from pathlib import Path
 
 if sys.argv[1:2] in ([], ["--help"]):
     sys.exit(__doc__)
-with open(Path(__file__).resolve().parent.parent / "scratch/evaluate.lock", "w") as lock:
+with open(Path(__file__).resolve().parent.parent / "scratch/runs/evaluate.lock", "w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     sys.exit(subprocess.run(sys.argv[1:]).returncode)
