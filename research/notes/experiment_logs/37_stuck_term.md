@@ -1,7 +1,7 @@
 # 37_stuck_term
 
 **Question:** Under constraints, which term makes the search stuck: the Cost, gain and risk, or their mix?
-**Setup:** `experiments/37_stuck_term/strip.py` writes two copies of each instance with constraints of the family `plain` with 300 or 500 agents, one with all output lengths at 0, so that only gain and risk change with the order, and one with S and R at 0, so that only the Cost changes, `solver/main.cpp` orders the agents of the instances and of their copies, and the organizers' scorer gives the points of a run of 30 s against a run of 4.3 s.
+**Setup:** `tools/strip.py` writes two copies of each instance with constraints of the family `plain` with 300 or 500 agents, one with all output lengths at 0, so that only gain and risk change with the order, and one with S and R at 0, so that only the Cost changes, `solver/main.cpp` orders the agents of the instances and of their copies, and the organizers' scorer gives the points of a run of 30 s against a run of 4.3 s.
 **Test:** the terms that change with the order, three values, for each of 16 kinds and two sizes.
 **Runs:** `bash experiments/37_stuck_term/run.sh`
 **Answer:** Mostly gain and risk: from 4.3 s to 30 s the points rise by 1.06 ± 0.10 % with all terms, 0.74 ± 0.10 % with only gain and risk and 0.09 ± 0.04 % with only the Cost (0.00 on the kinds with only precedence or only intervals, 1.09 on `block-chains-pinned-mid`), so the Cost alone is not stuck, and the rest, about 0.2 %, comes from the mix.

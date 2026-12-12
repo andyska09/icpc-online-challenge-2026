@@ -1,6 +1,6 @@
 """Write a copy of one instance in which one part of the points no longer depends on the order.
 
-uv run experiments/37_stuck_term/strip.py MODE SOURCE COPY
+uv run tools/strip.py MODE SOURCE COPY
 
 MODE arcs: every output length O_i becomes 0, so the Cost is the same for every order.
 MODE cost: every entry of S and R becomes 0, so the gain and the risk are the same for every order.

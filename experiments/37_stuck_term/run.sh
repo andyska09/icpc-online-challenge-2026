@@ -14,7 +14,7 @@ done
 tail -n +2 "$out/full/manifest.tsv" | cut -f1 | while read -r file; do
     ln -s "$PWD/$src/$file" "$out/full/$file"
     for mode in arcs cost; do
-        uv run "$here/strip.py" "$mode" "$src/$file" "$out/$mode/$file"
+        uv run tools/strip.py "$mode" "$src/$file" "$out/$mode/$file"
         report=$(scratch/bin/local_scorer "$out/$mode/$file" "$src/${file%.in}.hidden")
         [[ $report == "valid: yes"* ]] || { echo "the hidden order is invalid for $out/$mode/$file"; exit 1; }
     done
