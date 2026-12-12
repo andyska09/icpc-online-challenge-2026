@@ -15,9 +15,9 @@ if [ -n "$out" ]; then
     exit 1
 fi
 export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
-dev=scratch/instances/dev
-files=(scratch/instances/quick/mixed_500.in scratch/instances/quick/loose_500.in
-       scratch/instances/quick/mixed_9.in
+dev=instances/dev
+files=(instances/quick/mixed_500.in instances/quick/loose_500.in
+       instances/quick/mixed_9.in
        $dev/gain_block-chains-full-loose_n200_s1022.in $dev/gain_sparse-layers-pinned-tight_n200_s1023.in
        $dev/gain_uniform-local-narrow-edge_n200_s1024.in $dev/cost_uniform-chains-full-tight_n200_s1065.in
        $dev/cost_uniform-local-pinned-exact_n200_s1068.in $dev/mixed_uniform-many-full-edge_n200_s1159.in

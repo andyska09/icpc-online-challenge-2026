@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=scratch/44_combined
-pins=$out/pins
-mkdir -p "$pins" scratch/bin
+pins=instances/pins
+mkdir -p "$out" "$pins" scratch/bin
 g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/44_combined experiments/44_combined/main.cpp 2> >(grep -v 'overriding deployment version' >&2)
 if [ ! -f "$pins/manifest.tsv" ]; then
     seed=7000
@@ -18,7 +18,7 @@ if [ ! -f "$pins/manifest.tsv" ]; then
     { printf 'file\tfamily\tvariant\tN\tM\tbudget\tseed\n'; sort "$pins/manifest.body"; } > "$pins/manifest.tsv"
     rm "$pins/manifest.body"
 fi
-sets=(scratch/instances/plain scratch/instances/dev scratch/instances/holdout "$pins")
+sets=(instances/plain instances/dev instances/holdout "$pins")
 run() {
     local name=$1
     shift

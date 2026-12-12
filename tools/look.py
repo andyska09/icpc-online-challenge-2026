@@ -6,8 +6,8 @@ import sys
 
 from evaluate import ROOT, run_all
 
-QUICK = ROOT / "scratch/instances/quick"
-DEV = ROOT / "scratch/instances/dev"
+QUICK = ROOT / "instances/quick"
+DEV = ROOT / "instances/dev"
 INSTANCES = [QUICK / "gain_500.in", QUICK / "loose_500.in", QUICK / "mixed_500.in"] + sorted(
     p for p in DEV.glob("*n500*.in") if "none-full" in p.name or "pairs-full" in p.name or "chains-full" in p.name)
 

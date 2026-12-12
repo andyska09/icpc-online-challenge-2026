@@ -6,7 +6,7 @@ g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/09_exact experiments/09_narro
 bash experiments/09_narrow_exact/small.sh | tail -1
 mkdir -p scratch/09_narrow_exact/out
 printf 'instance\tN\twidest open set\tbest solver\texact order\tupper bound\tloss\n'
-for f in scratch/instances/dev/*narrow*.in; do
+for f in instances/dev/*narrow*.in; do
     name=$(basename "$f" .in)
     read -r n widest points bound _ _ < <(scratch/bin/09_exact "$f" "scratch/09_narrow_exact/out/$name.out" 2>/dev/null)
     scored=$(scratch/bin/local_scorer "$f" "scratch/09_narrow_exact/out/$name.out" | sed -n 's/^points: //p')

@@ -50,7 +50,7 @@ plan_judge_like() {
 }
 
 write_set() {
-    local dir=scratch/instances/$1
+    local dir=instances/$1
     rm -rf "$dir"
     mkdir -p "$dir"
     "${3:-plan}" "$2" | xargs -P 2 -L 1 sh -c \
@@ -60,7 +60,7 @@ write_set() {
 }
 
 write_small() {
-    local dir=scratch/instances/small
+    local dir=instances/small
     rm -rf "$dir"
     uv run tools/gen_small.py "$dir"
     for f in "$dir"/*.in; do scratch/bin/brute "$f" > "${f%.in}.brute"; done

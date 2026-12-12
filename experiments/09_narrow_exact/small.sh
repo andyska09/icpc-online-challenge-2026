@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 equal=0 lower=0 wrong=0 proven=0 total=0
-for f in scratch/instances/small/*.in; do
+for f in instances/small/*.in; do
     read -r _ _ points bound _ _ < <(scratch/bin/09_exact "$f" 2>/dev/null)
     best=$(sed -n 's/.*best_points: \([0-9.e+-]*\).*/\1/p' "${f%.in}.brute")
     read -r e l w p < <(awk -v a="$points" -v b="$best" -v u="$bound" 'BEGIN { t = 1e-9 * (b > 1 ? b : 1) + 1e-10;

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 here=experiments/37_stuck_term
-src=scratch/instances/plain
+src=instances/plain
 out=scratch/37_stuck_term
 mkdir -p "$out" scratch/bin
 g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/37_best solver/main.cpp 2> >(grep -v 'overriding deployment version' >&2)

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."
 here=experiments/43_corridor
 out=scratch/43_corridor
 width=$out/width
-src=scratch/instances/plain
+src=instances/plain
 old=scratch/42_width_sweep
 mkdir -p "$out" scratch/bin
 g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/43_corridor "$here/main.cpp" 2> >(grep -v 'overriding deployment version' >&2)
@@ -22,7 +22,7 @@ same=yes
 for copy in "$width"/*.in; do cmp -s "$copy" "$old/set/$(basename "$copy")" || same=no; done
 echo "the width set equals the copies of 42_width_sweep: $same"
 
-dir_of() { if [ "$1" = width ]; then echo "$width"; else echo "scratch/instances/$1"; fi; }
+dir_of() { if [ "$1" = width ]; then echo "$width"; else echo "instances/$1"; fi; }
 min_of() { if [ "$1" = width ]; then echo 0; else echo 150; fi; }
 run() {
     local name=$1 seconds=$2

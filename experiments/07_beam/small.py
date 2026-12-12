@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-SMALL = ROOT / "scratch/instances/small"
+SMALL = ROOT / "instances/small"
 OUT = ROOT / "scratch/07_beam/small"
 
 

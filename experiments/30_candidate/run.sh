@@ -11,7 +11,7 @@ quiet() { "$@" 2> >(grep -v 'overriding deployment version' >&2); }
 quiet g++-14 -std=c++20 -O2 -o scratch/bin/30_best solver/main.cpp
 quiet g++-14 -std=c++20 -O2 -o scratch/bin/30_candidate experiments/30_candidate/main.cpp
 for name in best candidate; do
-    uv run tools/evaluate.py "scratch/bin/30_$name" scratch/instances/plain "$out/${name}_plain.tsv" > "$out/${name}_plain.log"
+    uv run tools/evaluate.py "scratch/bin/30_$name" instances/plain "$out/${name}_plain.tsv" > "$out/${name}_plain.log"
 done
 uv run tools/compare.py "$out/best_plain.tsv" "$out/candidate_plain.tsv"
 bash tools/safety.sh experiments/30_candidate/main.cpp 30_std

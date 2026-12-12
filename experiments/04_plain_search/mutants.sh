@@ -10,7 +10,7 @@ while IFS='#' read -r from to; do
     sed "s/$from/$to/" "$src/main.cpp" > "$M/main.cpp"
     if cmp -s "$src/main.cpp" "$M/main.cpp"; then echo "mutant $i not applied"; continue; fi
     g++-14 -std=c++20 -O2 -Wno-return-type -o "$M/c" "$M/check.cpp" 2>/dev/null
-    result=$("$M/c" moves 2000 3 "$root"/samples/*.in "$root"/scratch/01_points_bound/instances/00[0-4]*.in "$root"/scratch/instances/dev/*_n50_*.in 2>/dev/null | sed -n 2p)
+    result=$("$M/c" moves 2000 3 "$root"/samples/*.in "$root"/scratch/01_points_bound/instances/00[0-4]*.in "$root"/instances/dev/*_n50_*.in 2>/dev/null | sed -n 2p)
     echo "mutant $i ($from): $result"
 done <<'EOF'
 st.pos\[s\] <= j#st.pos[s] < j

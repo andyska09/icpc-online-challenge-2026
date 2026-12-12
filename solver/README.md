@@ -1,7 +1,7 @@
 # Solver
 
 `main.cpp` is the solver to upload. The numbers are mean points for each instance of the holdout
-set (`scratch/instances/holdout`: 180 instances, 45 for each family). No experiment tunes on
+set (`instances/holdout`: 180 instances, 45 for each family). No experiment tunes on
 that set. `uv run tools/solver_table.py` measures the table again.
 
 | solver | what it is | gain | cost | risk | mixed | all | runs with 0 points | longest run | file size |

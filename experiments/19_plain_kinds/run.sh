@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 here=experiments/19_plain_kinds
-set_dir=scratch/instances/plain
+set_dir=instances/plain
 out=scratch/19_plain_kinds
 KINDS="uniform-none-full-loose uniform-none-full-mid uniform-none-full-edge uniform-none-full-tight uniform-none-full-exact
        block-none-full-edge sparse-none-full-edge corr-none-full-edge safe-none-full-edge needle-none-full-edge

@@ -17,8 +17,8 @@ if [ -n "$out" ]; then
     exit 1
 fi
 export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
-plain=scratch/instances/plain
-dev=scratch/instances/dev
+plain=instances/plain
+dev=instances/dev
 width=$out_dir/width
 rm -rf "$width"
 mkdir -p "$width"
@@ -34,7 +34,7 @@ run() {
         echo "$bin $mode $(basename "$f"): $res"
     fi
 }
-small=(scratch/instances/small/*.in)
+small=(instances/small/*.in)
 for f in "${small[@]}"; do run test exact 2 "$f"; done
 for ((k = 0; k < ${#small[@]}; k += 10)); do run test_san exact 1 "${small[k]}"; done
 for f in $(awk -F'\t' '$4 == 20 { print $1 }' "$dev/manifest.tsv"); do

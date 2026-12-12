@@ -7,7 +7,7 @@ mkdir -p "$out" scratch/bin
 g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/40_reach "$src" 2> >(grep -v 'overriding deployment version' >&2)
 g++-14 -std=c++20 -O2 -Wall -Wextra -DCOUNT=1 -o scratch/bin/40_count "$src" 2> >(grep -v 'overriding deployment version' >&2)
 for kind in uniform-chains-full-edge uniform-local-full-edge uniform-layers-full-edge uniform-none-pinned-edge uniform-none-mixed-edge uniform-none-full-edge; do
-    for reach in 0 1 2 3; do echo "$(ls scratch/instances/plain/plain_${kind}_n500_*.in | head -1) $reach"; done
+    for reach in 0 1 2 3; do echo "$(ls instances/plain/plain_${kind}_n500_*.in | head -1) $reach"; done
 done | uv run tools/locked.py xargs -P 8 -L 1 sh -c \
     'scratch/bin/40_count 2.0 300 12 1 1 1000 4 "$1" 20 8 < "$0" 2>&1 >/dev/null | sed "s|^|$(basename "$0") reach $1 |"' > "$out/counts.txt"
 sort "$out/counts.txt"
@@ -16,7 +16,7 @@ run() {
     local name=$1
     shift
     for set in plain dev; do
-        uv run tools/evaluate.py scratch/bin/40_reach "scratch/instances/$set" "$out/${name}_$set.tsv" --min-n 150 -- 2.0 300 12 1 1 1000 4 "$@" > "$out/${name}_$set.log"
+        uv run tools/evaluate.py scratch/bin/40_reach "instances/$set" "$out/${name}_$set.tsv" --min-n 150 -- 2.0 300 12 1 1 1000 4 "$@" > "$out/${name}_$set.log"
         echo "$name on $set: $(grep -E '^(zero-point|longest)' "$out/${name}_$set.log" | tr '\n' ' ')"
     done
 }

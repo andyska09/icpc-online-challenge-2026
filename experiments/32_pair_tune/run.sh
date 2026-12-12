@@ -8,7 +8,7 @@ run() {
     local name=$1
     shift
     for set in plain dev; do
-        uv run tools/evaluate.py scratch/bin/32_best "scratch/instances/$set" "$out/${name}_$set.tsv" --min-n 150 -- 2.0 300 12 1 1 "$@" > "$out/${name}_$set.log"
+        uv run tools/evaluate.py scratch/bin/32_best "instances/$set" "$out/${name}_$set.tsv" --min-n 150 -- 2.0 300 12 1 1 "$@" > "$out/${name}_$set.log"
         [ "$name" = every1000_size4 ] || echo "$name on $set: $(uv run tools/compare.py "$out/every1000_size4_$set.tsv" "$out/${name}_$set.tsv" | grep '^all')"
     done
 }

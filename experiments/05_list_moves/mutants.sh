@@ -5,8 +5,8 @@ root="$(cd "$dir/../.." && pwd)"
 m="$dir/mutants"
 mkdir -p "$m"
 cp "$dir/check.cpp" "$m/"
-files=("$root"/samples/*.in "$root"/scratch/01_points_bound/instances/00[0-4]*.in "$root"/scratch/instances/dev/*_n50_*.in
-       "$root"/scratch/instances/dev/*_n100_*.in "$dir"/stress/pinned_50[1-4].in "$dir"/stress/max_edges_50[1-4].in)
+files=("$root"/samples/*.in "$root"/scratch/01_points_bound/instances/00[0-4]*.in "$root"/instances/dev/*_n50_*.in
+       "$root"/instances/dev/*_n100_*.in "$dir"/stress/pinned_50[1-4].in "$dir"/stress/max_edges_50[1-4].in)
 i=0
 while IFS='#' read -r from to; do
     i=$((i + 1))

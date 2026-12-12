@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-set_dir=scratch/instances/judge_like
+set_dir=instances/judge_like
 out=scratch/20_judge_like
 mkdir -p "$out" scratch/bin
 [ -f "$set_dir/manifest.tsv" ] || bash tools/make_instances.sh judge_like

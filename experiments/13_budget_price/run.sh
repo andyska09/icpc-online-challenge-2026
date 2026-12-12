@@ -2,7 +2,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
-set=scratch/instances/bind out=scratch/13_budget_price bin=scratch/bin/13_price
+set=instances/bind out=scratch/13_budget_price bin=scratch/bin/13_price
 mkdir -p "$set" "$out"
 if [ ! -f "$set/manifest.tsv" ]; then
     printf 'file\tfamily\tvariant\tN\tM\tbudget\tseed\n' > "$set/manifest.tsv"

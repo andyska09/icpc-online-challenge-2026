@@ -3,7 +3,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 dir="$root/experiments/05_list_moves"
 bin="$root/scratch/bin"
-dev="$root/scratch/instances/dev"
+dev="$root/instances/dev"
 cd "$root"
 mkdir -p "$dir/runs"
 

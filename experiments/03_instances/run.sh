@@ -6,8 +6,8 @@ cd "$(dirname "$0")/../.."
     | { grep -v 'overriding deployment version' || true; }
 bash tools/make_instances.sh
 
-uv run tools/check_input.py scratch/instances/{dev,holdout}/*.in > scratch/03_instances/check_input.txt \
+uv run tools/check_input.py instances/{dev,holdout}/*.in > scratch/03_instances/check_input.txt \
     || { grep FAIL scratch/03_instances/check_input.txt; exit 1; }
 echo "check_input: $(grep -c '^ok' scratch/03_instances/check_input.txt) files ok"
 
-uv run experiments/03_instances/analyze.py scratch/instances/dev scratch/instances/holdout
+uv run experiments/03_instances/analyze.py instances/dev instances/holdout

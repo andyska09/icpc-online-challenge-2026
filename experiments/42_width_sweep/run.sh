@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 here=experiments/42_width_sweep
-src=scratch/instances/plain
+src=instances/plain
 out=scratch/42_width_sweep
 set_dir=$out/set
 mkdir -p scratch/bin

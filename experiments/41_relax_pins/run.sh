@@ -11,7 +11,7 @@ run() {
     names+=("$name")
     for set in plain dev; do
         [ -f "$out/${name}_$set.tsv" ] && continue
-        uv run tools/evaluate.py scratch/bin/41_relax "scratch/instances/$set" "$out/${name}_$set.tsv" --min-n 150 -- 2.0 300 12 1 1 1000 4 "$@" > "$out/${name}_$set.log"
+        uv run tools/evaluate.py scratch/bin/41_relax "instances/$set" "$out/${name}_$set.tsv" --min-n 150 -- 2.0 300 12 1 1 1000 4 "$@" > "$out/${name}_$set.log"
         echo "$name on $set: $(grep -E '^(zero-point|longest)' "$out/${name}_$set.log" | tr '\n' ' ')"
     done
 }

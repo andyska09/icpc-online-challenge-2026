@@ -3,7 +3,7 @@
 uv run tools/gen_quick.py N SEED gain|loose|mixed OUT_FILE
 
 gain: only the gain counts. loose: the budget is 10^15. mixed: the budget is the cost of a random order.
-tools/look.py reads gain_500.in, loose_500.in and mixed_500.in in scratch/instances/quick/.
+tools/look.py reads gain_500.in, loose_500.in and mixed_500.in in instances/quick/.
 """
 import random
 import sys

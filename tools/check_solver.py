@@ -15,8 +15,8 @@ from pathlib import Path
 from check_comments import lines_of
 from evaluate import BIN, RELEASE, ROOT, SANITIZED, build, lock, run_all
 
-SMALL = ROOT / "scratch/instances/small"
-DEV = ROOT / "scratch/instances/dev"
+SMALL = ROOT / "instances/small"
+DEV = ROOT / "instances/dev"
 WORK = ROOT / "scratch/runs/check"
 SIZE_LIMIT = 64 * 1024
 

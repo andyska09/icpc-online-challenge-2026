@@ -23,7 +23,7 @@ def measure(name):
     result = ROOT / "scratch/runs/holdout" / f"{name}.tsv"
     result.parent.mkdir(parents=True, exist_ok=True)
     build(source, binary)
-    subprocess.run(["uv", "run", ROOT / "tools/evaluate.py", binary, ROOT / "scratch/instances/holdout", result],
+    subprocess.run(["uv", "run", ROOT / "tools/evaluate.py", binary, ROOT / "instances/holdout", result],
                    check=True, stdout=subprocess.DEVNULL)
     with open(result) as f:
         rows = list(csv.DictReader(f, delimiter="\t"))

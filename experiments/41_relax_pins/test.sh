@@ -20,7 +20,7 @@ g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/41_relax experiments/41_relax
 g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/41_state experiments/41_relax_pins/test.cpp 2> >(quiet)
 clang++ -std=c++20 -O1 -g -fsanitize=address,undefined -o scratch/bin/41_relax_san experiments/41_relax_pins/main.cpp
 for set in dev plain; do
-    awk -F'\t' -v d="scratch/instances/$set" 'NR > 1 && $3 ~ /-(pinned|mixed|narrow|wide)-/ { print d "/" $1 }' "scratch/instances/$set/manifest.tsv"
+    awk -F'\t' -v d="instances/$set" 'NR > 1 && $3 ~ /-(pinned|mixed|narrow|wide)-/ { print d "/" $1 }' "instances/$set/manifest.tsv"
 done >"$out/files.txt"
 awk 'NR % 6 == 1' "$out/files.txt" >"$out/sample.txt"
 for width in 0 8 1000000; do

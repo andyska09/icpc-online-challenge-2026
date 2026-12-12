@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-set_dir=scratch/instances/plain
+set_dir=instances/plain
 out=scratch/23_seed_spread
 mkdir -p "$out" scratch/bin
 g++-14 -std=c++20 -O2 -o scratch/bin/23_seed experiments/23_seed_spread/main.cpp 2> >(grep -v 'overriding deployment version' >&2)

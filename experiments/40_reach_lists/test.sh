@@ -20,7 +20,7 @@ if [ -n "$out" ]; then
     exit 1
 fi
 export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
-dev=scratch/instances/dev
+dev=instances/dev
 files=($dev/gain_sparse-layers-pinned-tight_n200_s1023.in $dev/gain_uniform-local-narrow-edge_n200_s1024.in
        $dev/cost_uniform-chains-full-tight_n200_s1065.in $dev/cost_uniform-local-pinned-exact_n100_s1059.in
        $dev/mixed_uniform-many-full-edge_n100_s1150.in $dev/mixed_corr-none-mixed-mid_n200_s1157.in

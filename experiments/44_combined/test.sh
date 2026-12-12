@@ -6,8 +6,8 @@ mkdir -p "$out"
 for name in 40_reach_lists 41_relax_pins 44_combined; do
     g++-14 -std=c++20 -O2 -Wall -Wextra -include tools/fake_clock.hpp -o "$out/fake_${name%%_*}" "experiments/$name/main.cpp" 2> >(grep -v 'overriding deployment version' >&2)
 done
-plain=scratch/instances/plain
-dev=scratch/instances/dev
+plain=instances/plain
+dev=instances/dev
 files=($(ls $plain/plain_uniform-none-pinned-edge_*.in $plain/plain_uniform-chains-full-edge_*.in $plain/plain_uniform-local-full-edge_*.in)
        $(ls $plain/plain_uniform-none-mixed-edge_*.in $plain/plain_uniform-local-pinned-tight_*.in $plain/plain_uniform-none-full-edge_*.in | awk 'NR % 2 == 1')
        $dev/gain_sparse-layers-pinned-tight_n200_s1023.in $dev/cost_uniform-chains-full-tight_n200_s1065.in
