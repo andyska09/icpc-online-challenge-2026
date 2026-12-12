@@ -13,7 +13,7 @@
 using namespace std;
 using ll = long long;
 
-double TIME_LIMIT = 4.3, CHEAPEN_ROUND = 0.05, CHEAPEN_FIRST = 0.05, REPAIR_END = 0.7, CHEAPEN_HEAT = 0.1;
+double TIME_LIMIT = 4.30, CHEAPEN_ROUND = 0.05, CHEAPEN_FIRST = 0.05, REPAIR_END = 0.7, CHEAPEN_HEAT = 0.1;
 
 const auto START = chrono::steady_clock::now();
 double elapsed() { return chrono::duration<double>(chrono::steady_clock::now() - START).count(); }

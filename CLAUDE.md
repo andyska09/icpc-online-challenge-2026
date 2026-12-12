@@ -43,7 +43,7 @@ file. I stage and commit: use git only to read.
 the answer and commit. Then you start the next experiment. The
 [README of the experiment logs](research/notes/experiment_logs/README.md) says how.
 A session ends when I leave, and its helpers and runs end with it. When I say `wrap up`:
-start nothing new, let the timed run end, stop the helpers, update `handoff.md`, and stop.
+start nothing new, let the timed run end, stop the helpers, and stop.
 
 We must win. So keep this mindset in both modes:
 
@@ -64,21 +64,24 @@ These stay mine in both modes:
   merge it into `main`.
 - **I change the instructions:** this file, `CODING_STANDARDS.md` and the README of the
   experiment logs. Suggest a change in the chat.
+- **No probes of the judge.** Do not use time, memory or an old solver to learn about the
+  judge's tests, and do not search the web for them.
 
 The contest is for one person, and its materials are confidential. Send no part of the
 statement, the scorer or our code to a public place.
 
 ## Where things go
 
-Everything stays under the repo root, `handoff.md` included.
+Everything stays under the repo root.
 
 - `solver/main.cpp`: the best solver. I submit this file.
 - `experiments/<NN>_<name>/`: the code of one experiment.
 - `tools/`: code that more than one experiment uses.
-- `scratch/` (gitignored): all other things that the work makes, such as scripts, binaries,
-  instances and outputs. Use it in place of `/tmp` and a session scratchpad. It holds `bin/`,
-  `instances/`, `runs/` and one folder for each experiment, `scratch/<NN>_<name>/`. Nothing
-  else.
+- `instances/` (gitignored): the instance sets that more than one experiment uses.
+- `scratch/` (gitignored): throwaway things that the work makes, such as scripts, binaries
+  and outputs. Use it in place of `/tmp` and a session scratchpad. It holds `bin/`, `runs/`
+  and one folder for each experiment, `scratch/<NN>_<name>/`. Nothing else. Delete the
+  folder of an experiment after its commit.
 - [research/sources.md](research/sources.md): the index of the papers, pages and code that
   we use. Add a row for each new source.
 - `research/notes/`: the task description, the experiment logs, and one file for each

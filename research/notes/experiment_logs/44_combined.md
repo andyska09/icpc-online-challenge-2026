@@ -6,6 +6,7 @@
 **Runs:** `bash experiments/44_combined/run.sh`
 **Answer:** Yes, and almost all of it comes from the two stages: they give +0.940 ± 0.095 points for each instance on the 90 new instances (higher on 78 and lower on 6, +0.23 at 150 agents and +1.68 at 500, above zero for each shape and each budget) and +1.63 ± 0.60 on the 6 such `plain` instances, the reachable lists give +0.020 ± 0.006 on their 40 holdout instances, +0.002 ± 0.009 on dev and +0.052 ± 0.051 on `plain`, the points stay within ±0.011 where no part acts, each order is valid, the longest run takes 4.342 s, and the standard check passes.
 **Judge:** 900.000 on the 25 preliminary tests, 2026-12-12
+**Judge:** 899.312 on the 25 preliminary tests, 2026-12-12, the same solver again
 
 ## Results
 
