@@ -13,7 +13,7 @@
 using namespace std;
 using ll = long long;
 
-double TIME_LIMIT = 4.3;
+double TIME_LIMIT = 4.3, CHEAPEN_ROUND = 0.05, CHEAPEN_FIRST = 0.05, REPAIR_END = 0.7, CHEAPEN_HEAT = 0.1;
 
 const auto START = chrono::steady_clock::now();
 double elapsed() { return chrono::duration<double>(chrono::steady_clock::now() - START).count(); }
@@ -155,7 +155,7 @@ ll swap_delta(const vector<int>& order, int i, int j) {
     return pin[x] * sum_o - O[x] * sum_p + O[y] * sum_p - pin[y] * sum_o + O[y] * pin[x] - O[x] * pin[y];
 }
 
-vector<int> repair(vector<int> order) {
+vector<int> repair(vector<int> order, double until = TIME_LIMIT) {
     if (n < 2) return order;
     mt19937 rng(20261222);
     uniform_real_distribution<double> unit(0, 1);
@@ -180,8 +180,8 @@ vector<int> repair(vector<int> order) {
     for (ll it = 0;; ++it) {
         if (!(it & 255)) {
             const double now = elapsed();
-            if (now >= TIME_LIMIT || best_cost <= B) break;
-            temp = t_hi * pow(t_lo / t_hi, (now - start) / (TIME_LIMIT - start));
+            if (now >= until || best_cost <= B) break;
+            temp = t_hi * pow(t_lo / t_hi, (now - start) / max(until - start, 1e-3));
         }
         int i, j;
         if (!draw(i, j)) continue;
@@ -545,6 +545,115 @@ bool chain_move(State& st, int t, double target, double inv_b) {
     return false;
 }
 
+constexpr int MAX_PLACES = 8;
+int PAIR_EVERY = 1000, PAIR_SIZE = 4;
+
+bool places_best(State& st, const int* place, int k, double inv_b, double target) {
+    static double f[(1 << MAX_PLACES) * MAX_PLACES], arc[MAX_PLACES][MAX_PLACES], left[MAX_PLACES][MAX_PLACES], right[MAX_PLACES][MAX_PLACES];
+    static double pay[MAX_PLACES], base[MAX_PLACES], gap[MAX_PLACES];
+    static signed char from[(1 << MAX_PLACES) * MAX_PLACES];
+    static ll o_of[1 << MAX_PLACES], old_o[MAX_PLACES + 1];
+    static int win[MAX_PLACES], need[MAX_PLACES], best[MAX_PLACES], first[MAX_PLACES], final[MAX_PLACES];
+    static bool joined[MAX_PLACES + 1];
+    const int full = (1 << k) - 1;
+    const int* ord = st.ord.data();
+    const double gain_weight = 1.0 / max(double(Q_SUM + st.G), 1e-9);
+    auto score = [&](int a, int b) { return gain_weight * double(S[a * n + b]) - 2e-6 * double(R[a * n + b]); };
+    auto chosen = [&](int a) { return binary_search(place, place + k, st.pos[a]); };
+    old_o[0] = 0, joined[k] = false;
+    for (int j = 0; j < k; ++j) {
+        win[j] = ord[place[j]];
+        old_o[j + 1] = old_o[j] + O[win[j]];
+        joined[j] = j > 0 && place[j] == place[j - 1] + 1;
+        base[j] = double(L0 + st.pre_o[place[j]] - old_o[j]);
+        gap[j] = j > 0 ? double(st.pre_p[place[j]] - st.pre_p[place[j - 1] + 1]) * inv_b : 0;
+    }
+    for (int x = 0; x < k; ++x) {
+        const int a = win[x];
+        need[x] = 0, first[x] = lo[a], final[x] = hi[a];
+        for (int u : pred[a])
+            if (!chosen(u)) first[x] = max(first[x], st.pos[u] + 1);
+        for (int v : succ[a])
+            if (!chosen(v)) final[x] = min(final[x], st.pos[v] - 1);
+        pay[x] = double(pin[a]) * inv_b;
+        for (int y = 0; y < k; ++y) {
+            if (edge[win[y] * n + a]) need[x] |= 1 << y;
+            arc[y][x] = score(win[y], a);
+        }
+        for (int j = 0; j < k; ++j) {
+            left[j][x] = !joined[j] && place[j] > 0 ? score(ord[place[j] - 1], a) : 0;
+            right[j][x] = !joined[j + 1] && place[j] + 1 < n ? score(a, ord[place[j] + 1]) : 0;
+        }
+    }
+    o_of[0] = 0;
+    for (int mask = 1; mask <= full; ++mask) o_of[mask] = o_of[mask & (mask - 1)] + O[win[countr_zero(unsigned(mask))]];
+    fill(f, f + (full + 1) * k, -HUGE_VAL);
+    for (int x = 0; x < k; ++x)
+        if (!need[x] && first[x] <= place[0] && place[0] <= final[x]) f[(1 << x) * k + x] = left[0][x] - pay[x] * base[0], from[(1 << x) * k + x] = -1;
+    for (int mask = 1; mask < full; ++mask) {
+        const int j = popcount(unsigned(mask)), p = place[j];
+        const double o = double(o_of[mask]), shift = gap[j] * (o - double(old_o[j]));
+        for (int last = 0; last < k; ++last) {
+            const double here = f[mask * k + last];
+            if (here == -HUGE_VAL) continue;
+            for (int x = 0; x < k; ++x) {
+                if ((mask >> x & 1) || (need[x] & ~mask) || p < first[x] || p > final[x]) continue;
+                const int to = (mask | 1 << x) * k + x;
+                const double value = here + (joined[j] ? arc[last][x] : right[j - 1][last] + left[j][x]) - pay[x] * (base[j] + o) - shift;
+                if (value > f[to]) f[to] = value, from[to] = static_cast<signed char>(last);
+            }
+        }
+    }
+    int last = -1;
+    for (int x = 0; x < k; ++x)
+        if (f[full * k + x] > -HUGE_VAL && (last < 0 || f[full * k + x] + right[k - 1][x] > f[full * k + last] + right[k - 1][last])) last = x;
+    if (last < 0) return false;
+    for (int mask = full, j = k - 1; j >= 0; --j) {
+        const int prev = from[mask * k + last];
+        best[j] = win[last], mask ^= 1 << last, last = prev;
+    }
+    if (equal(best, best + k, win)) return false;
+    ll g = 0, e = 0, c = 0, new_o = 0;
+    auto change = [&](int a, int b, int sign) { g += sign * S[a * n + b], e += sign * R[a * n + b]; };
+    for (int j = 0; j < k; ++j) {
+        const int p = place[j];
+        if (joined[j]) change(win[j - 1], win[j], -1), change(best[j - 1], best[j], 1);
+        else if (p > 0) change(ord[p - 1], win[j], -1), change(ord[p - 1], best[j], 1);
+        if (!joined[j + 1] && p + 1 < n) change(win[j], ord[p + 1], -1), change(best[j], ord[p + 1], 1);
+        if (j > 0) c += (st.pre_p[p] - st.pre_p[place[j - 1] + 1]) * (new_o - old_o[j]);
+        const ll fixed_before = L0 + st.pre_o[p] - old_o[j];
+        c += pin[best[j]] * (fixed_before + new_o) - pin[win[j]] * (fixed_before + old_o[j]);
+        new_o += O[best[j]];
+    }
+    if (st.C + c > B || value_of(st.G + g, st.E + e, st.C + c) < target) return false;
+    for (int j = 0; j < k; ++j) st.ord[place[j]] = best[j];
+    st.refresh(place[0], place[k - 1]);
+    st.G += g, st.E += e, st.C += c;
+    return true;
+}
+
+bool pair_move(State& st, uint64_t r, double inv_b, double target) {
+    const int x = int((r >> 32) * uint64_t(n) >> 32);
+    const bool follower = r & 1;
+    const int count = follower ? next_count[x] : prev_count[x];
+    if (!count) return false;
+    const int c = (follower ? next_of : prev_of)[size_t(x) * LIST_SIZE + int((r >> 1 & 255) * count >> 8)];
+    const int px = st.pos[x], pc = st.pos[c];
+    if (pc == (follower ? px + 1 : px - 1)) return false;
+    int place[2 * MAX_PLACES], k = 0;
+    for (int d = 0; d < PAIR_SIZE; ++d) {
+        place[k++] = px - 1 + d;
+        place[k++] = follower ? pc - d : pc + d;
+    }
+    sort(place, place + k);
+    k = int(unique(place, place + k) - place);
+    int from = 0;
+    while (from < k && place[from] < 0) ++from;
+    while (k > from && place[k - 1] >= n) --k;
+    if (k - from < 2) return false;
+    return places_best(st, place + from, k - from, inv_b, target);
+}
+
 vector<int> anneal(const vector<int>& start) {
     State st;
     st.build(start);
@@ -620,6 +729,14 @@ vector<int> anneal(const vector<int>& start) {
         int i, j, k = -1;
         bool sure = false;
         Delta d;
+        if (PAIR_EVERY && int((r >> 30) % PAIR_EVERY) == 0) {
+            if (pair_move(st, rng.next(), inv_b, cur + threshold)) {
+                cur = value_of(st.G, st.E, st.C);
+                inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
+                if (cur > best_value) found[0] += cur - best_value, best_value = cur, best = st.ord;
+            }
+            continue;
+        }
         if (chain_every && int((r >> 48) % chain_every) == 0) {
             const double before = CHAIN_ADAPT ? elapsed() : 0;
             if (chain_move(st, rng.below(n - 1), cur + threshold, inv_b)) {
@@ -713,6 +830,128 @@ vector<int> anneal(const vector<int>& start) {
     return best;
 }
 
+void shift_blocks(State& st, int i, int j, int k, ll c) {
+    rotate(st.ord.begin() + i, st.ord.begin() + j + 1, st.ord.begin() + k + 1);
+    st.refresh(i, k);
+    st.C += c;
+}
+
+void descend(State& st) {
+    for (bool improved = true; improved && st.C > B;) {
+        improved = false;
+        for (int from = 0; from < n; ++from) {
+            int first, last, to = from;
+            run_range(st, from, 1, first, last);
+            ll least = 0;
+            for (int t = first; t <= last; ++t) {
+                if (t == from) continue;
+                const ll c = (t > from ? block_change(st, from, from, t) : block_change(st, t, from - 1, from)).c;
+                if (c < least) least = c, to = t;
+            }
+            if (to == from) continue;
+            if (to > from) shift_blocks(st, from, from, to, least);
+            else shift_blocks(st, to, from - 1, from, least);
+            improved = true;
+        }
+        for (int i = 0; i + 1 < n; ++i)
+            for (int j = i + 1; j < n && j <= hi[st.ord[i]]; ++j) {
+                if (!swap_valid(st, i, j)) continue;
+                const ll c = swap_change(st, i, j).c;
+                if (c >= 0) continue;
+                swap(st.ord[i], st.ord[j]);
+                st.refresh(i, j);
+                st.C += c;
+                improved = true;
+            }
+    }
+}
+
+vector<int> cheapen(const vector<int>& start, double until, double heat) {
+    State st;
+    st.build(start);
+    if (n < 3 || elapsed() >= until) return st.ord;
+    if (heat < 1) descend(st);
+    if (st.C <= B) return st.ord;
+    vector<int> best = st.ord;
+    ll best_cost = st.C;
+    Rng rng;
+    double scale = 0;
+    int samples = 0;
+    for (int t = 0; t < 20000 && samples < 2000; ++t) {
+        const int from = rng.below(n);
+        int first, last;
+        run_range(st, from, 1, first, last);
+        if (first == last) continue;
+        int to = first + rng.below(last - first);
+        if (to >= from) ++to;
+        scale += fabs(double((to > from ? block_change(st, from, from, to) : block_change(st, to, from - 1, from)).c));
+        ++samples;
+    }
+    scale = max(scale / max(samples, 1), 1.0);
+    int pinned = 0;
+    for (int a = 0; a < n; ++a) pinned += lo[a] == hi[a];
+    const int swap_share = 3 + 6 * pinned / n;
+    double round_start = elapsed(), round = CHEAPEN_ROUND, temp = heat * scale;
+    for (ll it = 0;; ++it) {
+        if (!(it & 1023)) {
+            const double now = elapsed(), frac = (now - round_start) / round;
+            if (frac >= 1 || now >= until) {
+                descend(st);
+                if (st.C < best_cost) best_cost = st.C, best = st.ord;
+                if (best_cost <= B || now >= until) break;
+                round_start = now, round *= 2, heat = CHEAPEN_HEAT;
+                continue;
+            }
+            temp = heat * scale * pow(1e-8, frac);
+        }
+        const uint64_t r = rng.next();
+        const int kind = int(r % 10);
+        int i, j, k = -1;
+        bool sure = false;
+        if (kind < swap_share) {
+            i = rng.below(n);
+            const int x = st.ord[i];
+            int first = lo[x], last = hi[x];
+            for (int p : pred[x]) first = max(first, st.pos[p] + 1);
+            for (int s : succ[x]) last = min(last, st.pos[s] - 1);
+            if ((r >> 20) & 7) first = max(first, i - 30), last = min(last, i + 30);
+            if (first >= last) continue;
+            j = first + rng.below(last - first);
+            if (j >= i) ++j;
+            if (i > j) swap(i, j);
+            if (!swap_valid(st, i, j)) continue;
+        } else if (kind < swap_share + 2) {
+            const int len_x = 1 + rng.below(1 << int((r >> 8) % 6)), len_y = 1 + rng.below(1 << int((r >> 12) % 6));
+            if (len_x + len_y > n) continue;
+            i = rng.below(n - len_x - len_y + 1), j = i + len_x - 1, k = j + len_y;
+        } else {
+            const int len = 1 + int((r >> 8) % 3);
+            if (len >= n) continue;
+            const int from = rng.below(n - len + 1);
+            int first, last;
+            run_range(st, from, len, first, last);
+            if (first == last) continue;
+            int to = first + rng.below(last - first);
+            if (to >= from) ++to;
+            if (to > from) i = from, j = from + len - 1, k = to + len - 1;
+            else i = to, j = from - 1, k = from + len - 1;
+            sure = true;
+        }
+        const ll c = k < 0 ? swap_change(st, i, j).c : block_change(st, i, j, k).c;
+        if (c > 0 && double(c) > -temp * log((double(r >> 40) + 0.5) / 16777216.0)) continue;
+        if (k < 0) {
+            swap(st.ord[i], st.ord[j]);
+            st.refresh(i, j);
+            st.C += c;
+        } else {
+            if (!sure && !block_valid(st, i, j, k)) continue;
+            shift_blocks(st, i, j, k, c);
+        }
+        if (st.C <= B) return st.ord;
+    }
+    return best;
+}
+
 int GREEDY = 1;
 
 double points_of(const vector<int>& order) {
@@ -770,11 +1009,15 @@ int main(int argc, char** argv) {
     if (argc > 3) CHAIN_DEPTH = atoi(argv[3]);
     if (argc > 4) CHAIN_ADAPT = atoi(argv[4]);
     if (argc > 5) GREEDY = atoi(argv[5]);
+    if (argc > 6) PAIR_EVERY = atoi(argv[6]);
+    if (argc > 7) PAIR_SIZE = min(atoi(argv[7]), MAX_PLACES / 2);
     read_input();
     tighten();
     vector<int> order = build_order();
-    if (cost_of(order) > B) order = repair(order);
     reduce_edges();
+    if (cost_of(order) > B) order = cheapen(order, CHEAPEN_FIRST * TIME_LIMIT, 1);
+    if (cost_of(order) > B) order = repair(order, REPAIR_END * TIME_LIMIT);
+    if (cost_of(order) > B) order = cheapen(order, TIME_LIMIT, CHEAPEN_HEAT);
     for (ll q : Q) Q_SUM += q;
     if (cost_of(order) <= B) {
         if (GREEDY) {
