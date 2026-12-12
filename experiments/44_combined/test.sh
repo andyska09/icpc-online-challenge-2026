@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/../.."
-out=scratch/44_combined/test
+source "$(dirname "$0")/../../tools/lib.sh"
+out=$OUT/test
 mkdir -p "$out"
 for name in 40_reach_lists 41_relax_pins 44_combined; do
-    g++-14 -std=c++20 -O2 -Wall -Wextra -include tools/fake_clock.hpp -o "$out/fake_${name%%_*}" "experiments/$name/main.cpp" 2> >(grep -v 'overriding deployment version' >&2)
+    build "44_fake_${name%%_*}" "experiments/$name/main.cpp" -include tools/fake_clock.hpp
 done
 plain=instances/plain
 dev=instances/dev
@@ -21,13 +20,13 @@ fail() { status=FAIL; echo "$1"; }
 for f in "${files[@]}"; do
     name=$(basename "$f")
     gate=$(awk -F'\t' -v f="$name" '$1 == f { print $2; exit }' "$out/gates.tsv")
-    old=$("$out/fake_40" "${args[@]}" 0 20 8 < "$f")
-    old_stages=$("$out/fake_41" "${args[@]}" 50 0.03 0 1 < "$f")
-    old_lists=$("$out/fake_40" "${args[@]}" 1 20 8 < "$f")
-    off=$("$out/fake_44" "${args[@]}" 0 0 < "$f")
-    only_stages=$("$out/fake_44" "${args[@]}" 50 0 < "$f")
-    only_lists=$("$out/fake_44" "${args[@]}" 0 1 < "$f")
-    both=$("$out/fake_44" "${args[@]}" < "$f")
+    old=$("scratch/bin/44_fake_40" "${args[@]}" 0 20 8 < "$f")
+    old_stages=$("scratch/bin/44_fake_41" "${args[@]}" 50 0.03 0 1 < "$f")
+    old_lists=$("scratch/bin/44_fake_40" "${args[@]}" 1 20 8 < "$f")
+    off=$("scratch/bin/44_fake_44" "${args[@]}" 0 0 < "$f")
+    only_stages=$("scratch/bin/44_fake_44" "${args[@]}" 50 0 < "$f")
+    only_lists=$("scratch/bin/44_fake_44" "${args[@]}" 0 1 < "$f")
+    both=$("scratch/bin/44_fake_44" "${args[@]}" < "$f")
     [ "$off" = "$old" ] || fail "both parts off differ from the solver of experiment 40 with its lists off: $name"
     [ "$only_stages" = "$old_stages" ] || fail "the stages differ from the solver of experiment 41: $name"
     if [ "$gate" = lists ]; then want=$old_lists; else want=$old; fi

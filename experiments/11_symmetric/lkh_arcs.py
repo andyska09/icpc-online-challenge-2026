@@ -3,7 +3,7 @@ constraints where the cost hardly counts.
 
 The weight of an arc is S / (Q + G0) - 0.002 R, the tangent form of the points. G0 is the gain to linearize at,
 for example `g0` of scratch/bin/bound. Prints the order.
-uv run --with elkai tools/lkh_arcs.py INSTANCE G0 [RUNS]
+uv run --with elkai experiments/11_symmetric/lkh_arcs.py INSTANCE G0 [RUNS]
 """
 import sys
 

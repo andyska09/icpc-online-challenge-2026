@@ -13,7 +13,7 @@ for kind in asym sym; do
         f="$dir/${kind}_$n"
         uv run experiments/11_symmetric/gen.py "$n" "$n" "$kind" "$f.in"
         uv run tools/locked.py scratch/bin/11_best 4.3 < "$f.in" > "$f.out"
-        uv run tools/locked.py uv run --with elkai tools/lkh_arcs.py "$f.in" "$(gain "$f.in" "$f.out")" > "$f.lkh"
+        uv run tools/locked.py uv run --with elkai experiments/11_symmetric/lkh_arcs.py "$f.in" "$(gain "$f.in" "$f.out")" > "$f.lkh"
         ours=$(points "$f.in" "$f.out") lkh=$(points "$f.in" "$f.lkh")
         printf '%s\t%s\t%.4f\t%.4f\t%+.4f\n' "$kind" "$n" "$ours" "$lkh" "$(echo "$lkh - $ours" | bc -l)"
     done

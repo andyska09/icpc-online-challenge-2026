@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/.."
+source "$(dirname "$0")/lib.sh"
 
 SIZES="10 10 10 20 20 20 20 50 50 50 50 50 100 100 100 100 100 100
        200 200 200 200 200 200 200 200 350 350 350 350 350 350 350 350 350
@@ -49,35 +48,50 @@ plan_judge_like() {
     done
 }
 
+plan_plain() {
+    local seed=$1 kind n copy
+    for kind in $PLAIN_KINDS; do
+        for n in 150 300 500; do
+            for copy in 1 2; do
+                echo "plain $kind $n $seed"
+                seed=$((seed + 1))
+            done
+        done
+    done
+}
+
+plan_pins() {
+    local seed=$1 shape budget n
+    for shape in uniform block sparse corr safe needle; do
+        for budget in loose mid edge tight exact; do
+            for n in 150 300 500; do
+                echo "plain $shape-none-pinned-$budget $n $seed"
+                seed=$((seed + 1))
+            done
+        done
+    done
+}
+
 write_set() {
-    local dir=instances/$1
-    rm -rf "$dir"
-    mkdir -p "$dir"
-    "${3:-plan}" "$2" | xargs -P 2 -L 1 sh -c \
-        'uv run tools/gen.py "$0" "$1" "$2" "$3" "'"$dir"'/$0_$1_n$2_s$3"' > "$dir/manifest.body"
-    { printf 'file\tfamily\tvariant\tN\tM\tbudget\tseed\n'; sort "$dir/manifest.body"; } > "$dir/manifest.tsv"
-    rm "$dir/manifest.body"
+    local name=$1
+    shift
+    "$@" | bash tools/write_set.sh "instances/$name"
 }
 
 write_small() {
     local dir=instances/small
+    build brute tools/brute.cpp
     rm -rf "$dir"
     uv run tools/gen_small.py "$dir"
     for f in "$dir"/*.in; do scratch/bin/brute "$f" > "${f%.in}.brute"; done
 }
 
-build() {
-    g++-14 -std=c++20 -O2 -Wall -Wextra -o "scratch/bin/$1" "tools/$1.cpp" 2>&1 \
-        | { grep -v 'overriding deployment version' || true; }
-}
-
-mkdir -p scratch/bin
-build random_valid
-build brute
 case "${1:-all}" in
-    dev) write_set dev 1000 ;;
-    holdout) write_set holdout 2000 ;;
-    judge_like) write_set judge_like 4000 plan_judge_like ;;
+    dev) write_set dev plan 1000 ;;
+    holdout) write_set holdout plan 2000 ;;
+    judge_like) write_set judge_like plan_judge_like 4000 ;;
+    plain) write_set plain plan_plain 3000 ;;
+    pins) write_set pins plan_pins 7000 ;;
     small) write_small ;;
-    all) write_set dev 1000; write_set holdout 2000; write_small ;;
+    all) write_set dev plan 1000; write_set holdout plan 2000; write_small ;;
 esac

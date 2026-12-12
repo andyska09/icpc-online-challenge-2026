@@ -14,7 +14,7 @@ build -o "$bin/04_main.tmp" "$dir/main.cpp" && mv "$bin/04_main.tmp" "$bin/04_ma
 build -Wno-return-type -o "$bin/04_check" "$dir/check.cpp"
 [ -x "$bin/local_scorer" ] || build -o "$bin/local_scorer" "$root/local_scorer.cpp"
 [ -x "$bin/bound" ] || build -o "$bin/bound" "$root/tools/bound.cpp"
-[ -f "$small/out/0000_free.brute" ] || bash "$small/run.sh"
+[ -f "$small/out/0000_free.brute" ] || bash "$root/experiments/01_points_bound/run.sh"
 
 echo "(a) fast updates and validity tests against a full recomputation"
 uv run tools/locked.py "$bin/04_check" moves 300 7 "$root"/samples/*.in "$small"/instances/*.in | tee "$log/a_moves_small.txt" || true

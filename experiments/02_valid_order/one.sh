@@ -2,7 +2,7 @@
 set -u
 solver=$1 results=$2 cls=$3 seed=$4
 d=$(cd "$(dirname "$0")" && pwd)
-bin=$d/../bin
+bin=$d/../../scratch/bin
 base=$d/work/$(basename "$solver").$cls.$seed
 mkdir -p "$d/work" "$d/fail"
 

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/../.."
-out=scratch/41_relax_pins/test
+source "$(dirname "$0")/../../tools/lib.sh"
+out=$OUT/test
 if [ "${1:-}" = one ]; then
     bin=$2 width=$3 file=$4
     base=$out/$(basename "$bin").$width.$(basename "$file" .in)
@@ -13,12 +12,11 @@ if [ "${1:-}" = one ]; then
     echo "$bin $width $file ${valid:-none} $used $fallback $extra"
     exit 0
 fi
-mkdir -p "$out" scratch/bin
+mkdir -p "$out"
 rm -f "$out"/*
-quiet() { grep -v 'overriding deployment version' >&2 || true; }
-g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/41_relax experiments/41_relax_pins/main.cpp 2> >(quiet)
-g++-14 -std=c++20 -O2 -Wall -Wextra -o scratch/bin/41_state experiments/41_relax_pins/test.cpp 2> >(quiet)
-clang++ -std=c++20 -O1 -g -fsanitize=address,undefined -o scratch/bin/41_relax_san experiments/41_relax_pins/main.cpp
+build 41_relax experiments/41_relax_pins/main.cpp
+build 41_state experiments/41_relax_pins/test.cpp
+build_san 41_relax_san experiments/41_relax_pins/main.cpp
 for set in dev plain; do
     awk -F'\t' -v d="instances/$set" 'NR > 1 && $3 ~ /-(pinned|mixed|narrow|wide)-/ { print d "/" $1 }' "instances/$set/manifest.tsv"
 done >"$out/files.txt"
