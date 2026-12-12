@@ -5,6 +5,7 @@
 **Test:** the share of the new move among the list moves, four values.
 **Runs:** `bash experiments/35_valid_lists/run.sh`
 **Answer:** No, it loses: a share of 30 % gives -0.058 ± 0.018 points for each instance on the `plain` instances and -0.026 ± 0.010 on the dev instances, a share of 100 % gives -0.295 ± 0.054 and -0.130 ± 0.031, and the loss is largest with local precedence (-0.95), chain precedence (-0.85) and pinned agents (-0.61) at a share of 60 %.
+**Judge:** 899.478 on the 25 preliminary tests, 2026-12-12
 
 ## Results
 
