@@ -409,8 +409,49 @@ int check_chains(int steps, int files, char** paths) {
     return 0;
 }
 
+#ifdef CROSS_MOVE
+int check_cross(ll moves, unsigned seed, int count, char** paths) {
+    ll tried = 0, applied = 0, wrong = 0;
+    for (int f = 0; f < count; ++f) {
+        State st;
+        st.build(load(paths[f]));
+        if (n < 8) continue;
+        mt19937_64 g(seed + unsigned(f));
+        auto below = [&](int m) { return int(g() % uint64_t(m)); };
+        for (ll m = 0; m < moves; ++m) {
+            int i = below(n), j = below(n), p = i + below(9) - 4, q = j + below(9) - 4;
+            if (i > j) swap(i, j), swap(p, q);
+            if (p < 0 || q >= n || min(j, q) - max(i, p) < 2) continue;
+            ++tried;
+            const int x = st.ord[i], y = st.ord[j];
+            vector<int> after = st.ord;
+            after.erase(after.begin() + j), after.erase(after.begin() + i);
+            after.insert(after.begin() + p, y), after.insert(after.begin() + q, x);
+            const bool claimed = cross_valid(st, i, j, p, q);
+            const Delta d = cross_change(st, i, j, p, q), a = full(st.ord), b = full(after);
+            if (claimed != valid(after) || d.g != b.g - a.g || d.e != b.e - a.e || d.c != b.c - a.c) {
+                if (++wrong <= 10) fprintf(stderr, "cross: %s n=%d at %d %d %d %d claimed %d\n", paths[f], n, i, j, p, q, int(claimed));
+                continue;
+            }
+            if (!claimed) continue;
+            cross_shift(st, i, j, p, q);
+            st.G += d.g, st.E += d.e, st.C += d.c;
+            State fresh;
+            fresh.build(after);
+            if (!same(st, fresh)) ++wrong, st = fresh;
+            ++applied;
+        }
+    }
+    printf("cross: %lld tried, %lld applied, %lld wrong: %s\n", tried, applied, wrong, wrong ? "FAIL" : "PASS");
+    return wrong != 0;
+}
+#endif
+
 int main(int argc, char** argv) {
     const string mode = argc > 1 ? argv[1] : "";
+#ifdef CROSS_MOVE
+    if (mode == "cross" && argc > 4) return check_cross(atoll(argv[2]), unsigned(atoi(argv[3])), argc - 4, argv + 4);
+#endif
     if (mode == "walk" && argc > 4) return check_walk(atoll(argv[2]), unsigned(atoi(argv[3])), argc - 4, argv + 4);
     if (mode == "arcs" && argc > 2) return check_arcs(argc - 2, argv + 2);
     if (mode == "chains" && argc > 3) return check_chains(atoi(argv[2]), argc - 3, argv + 3);
