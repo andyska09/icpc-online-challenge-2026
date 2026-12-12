@@ -215,7 +215,7 @@ int check_walk(ll steps, unsigned seed, int files, char** paths) {
         build_penalty();
         State st;
         st.build(order);
-        build_lists(st.G);
+        build_lists(st);
         walk(st, steps, g, max<ll>(1, steps / ranges), c, paths[f]);
         TIME_LIMIT = elapsed() + 0.05;
         const bool fits = cost_of(order) <= B;
@@ -331,7 +331,7 @@ int check_chains(int steps, int files, char** paths) {
         st.build(start);
         LIST_SIZE = min(LIST_SIZE, n - 1);
         build_penalty();
-        build_lists(st.G);
+        build_lists(st);
         const double inv_b = 1.0 / double(B);
         int step = 0, t = 0;
         auto check = [&](bool ok, const char* what) {
@@ -344,7 +344,7 @@ int check_chains(int steps, int files, char** paths) {
         mt19937 rng(20261222);
         ll found_here = 0;
         for (; step < steps; ++step) {
-            if (step && step % 300 == 0) build_lists(st.G);
+            if (step && step % 300 == 0) build_lists(st);
             t = int(rng() % (n - 1));
             if (rng() % 2) {
                 const int u = st.ord[t], v = st.ord[t + 1];

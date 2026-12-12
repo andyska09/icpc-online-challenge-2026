@@ -94,7 +94,7 @@ ll cost_of(const vector<int>& order) {
     return cost;
 }
 
-vector<int> build_order() {
+vector<int> build_order(const vector<int>& rank = {}) {
     vector<int> order, waiting(n), due(n);
     vector<char> placed(n, 0);
     for (int v = 0; v < n; ++v) waiting[v] = int(pred[v].size());
@@ -108,7 +108,7 @@ vector<int> build_order() {
         int best = -1;
         for (int v = 0; v < n; ++v) {
             if (placed[v] || waiting[v] || lo[v] > k || hi[v] > last) continue;
-            if (best < 0 || smith_less(v, best) || (!smith_less(best, v) && hi[v] < hi[best])) best = v;
+            if (best < 0 || (rank.empty() ? smith_less(v, best) || (!smith_less(best, v) && hi[v] < hi[best]) : rank[v] < rank[best])) best = v;
         }
         if (best < 0) best = int(find(placed.begin(), placed.end(), 0) - placed.begin());
         placed[best] = 1;
@@ -196,9 +196,20 @@ vector<int> repair(vector<int> order, double until = TIME_LIMIT) {
 }
 
 vector<char> arc_ok;
+int words;
+vector<uint64_t> reach_set, far_set;
+
+bool has(const vector<uint64_t>& set, int u, int v) { return set[size_t(u) * words + (v >> 6)] >> (v & 63) & 1; }
+
+void build_arc_ok() {
+    arc_ok.assign(size_t(n) * n, 0);
+    for (int a = 0; a < n; ++a)
+        for (int b = 0; b < n; ++b)
+            arc_ok[a * n + b] = a != b && !has(reach_set, b, a) && !has(far_set, a, b) && max(lo[a], lo[b] - 1) <= min(hi[a], hi[b] - 1);
+}
 
 void reduce_edges() {
-    const int words = (n + 63) / 64;
+    words = (n + 63) / 64;
     vector<int> waiting(n), topo;
     for (int v = 0; v < n; ++v) {
         waiting[v] = int(pred[v].size());
@@ -207,17 +218,16 @@ void reduce_edges() {
     for (size_t k = 0; k < topo.size(); ++k)
         for (int v : succ[topo[k]])
             if (!--waiting[v]) topo.push_back(v);
-    vector<uint64_t> reach(size_t(n) * words), far(size_t(n) * words);
-    auto has = [&](const vector<uint64_t>& set, int u, int v) { return set[size_t(u) * words + (v >> 6)] >> (v & 63) & 1; };
+    reach_set.assign(size_t(n) * words, 0), far_set.assign(size_t(n) * words, 0);
     for (auto it = topo.rbegin(); it != topo.rend(); ++it) {
         const int u = *it;
-        uint64_t* mine = &reach[size_t(u) * words];
-        uint64_t* beyond = &far[size_t(u) * words];
+        uint64_t* mine = &reach_set[size_t(u) * words];
+        uint64_t* beyond = &far_set[size_t(u) * words];
         for (int v : succ[u])
-            for (int w = 0; w < words; ++w) beyond[w] |= reach[size_t(v) * words + w];
+            for (int w = 0; w < words; ++w) beyond[w] |= reach_set[size_t(v) * words + w];
         vector<int> direct;
         for (int v : succ[u])
-            if (!has(far, u, v)) direct.push_back(v);
+            if (!has(far_set, u, v)) direct.push_back(v);
         for (int w = 0; w < words; ++w) mine[w] = beyond[w];
         for (int v : succ[u]) mine[v >> 6] |= 1ULL << (v & 63);
         succ[u] = direct;
@@ -225,10 +235,7 @@ void reduce_edges() {
     for (int v = 0; v < n; ++v) pred[v].clear();
     for (int u = 0; u < n; ++u)
         for (int v : succ[u]) pred[v].push_back(u);
-    arc_ok.assign(size_t(n) * n, 0);
-    for (int a = 0; a < n; ++a)
-        for (int b = 0; b < n; ++b)
-            arc_ok[a * n + b] = a != b && !has(reach, b, a) && !has(far, a, b) && max(lo[a], lo[b] - 1) <= min(hi[a], hi[b] - 1);
+    build_arc_ok();
 }
 
 constexpr int MAX_RUN = 3;
@@ -422,14 +429,25 @@ double arc_score(int a, int b) {
     return double(S[a * n + b]) * list_gain_weight - 2e-6 * double(R[a * n + b]) - penalty[a * n + b];
 }
 
-void build_lists(ll G) {
-    const double gain_weight = list_gain_weight = 1.0 / max(double(Q_SUM + G), 1e-9);
+bool reach_lists = false;
+vector<int> span_lo, span_hi;
+
+bool reachable(const State& st, int a, int b) {
+    const int pa = st.pos[a], pb = st.pos[b];
+    return ((pb > pa) & ((span_lo[b] <= pa + 1) | (span_hi[a] >= pb - 1))) | ((pb < pa) & ((span_hi[b] >= pa) | (span_lo[a] <= pb)));
+}
+
+void build_lists(const State& st) {
+    const double gain_weight = list_gain_weight = 1.0 / max(double(Q_SUM + st.G), 1e-9);
     out_best.assign(n, 0), in_best.assign(n, 0);
     next_of.assign(size_t(n) * LIST_SIZE, 0), prev_of.assign(size_t(n) * LIST_SIZE, 0);
     next_count.assign(n, 0), prev_count.assign(n, 0);
     vector<double> w(n);
     vector<int> idx;
-    auto fill = [&](int a, bool follower, int* out, int& count) {
+    span_lo.resize(n), span_hi.resize(n);
+    for (int x = 0; reach_lists && x < n; ++x) run_range(st, st.pos[x], 1, span_lo[x], span_hi[x]);
+    auto by_score = [&](int x, int y) { return w[x] > w[y]; };
+    auto fill = [&](int a, bool follower, int* out, int& count, double& head) {
         idx.clear();
         for (int b = 0; b < n; ++b) {
             const int e = follower ? a * n + b : b * n + a;
@@ -437,15 +455,17 @@ void build_lists(ll G) {
             w[b] = double(S[e]) * gain_weight - 2e-6 * double(R[e]) - penalty[e];
             idx.push_back(b);
         }
+        if (idx.empty()) return;
+        const int top = *min_element(idx.begin(), idx.end(), by_score);
+        head = follower ? arc_score(a, top) : arc_score(top, a);
+        if (reach_lists) idx.erase(remove_if(idx.begin(), idx.end(), [&](int b) { return follower ? !reachable(st, a, b) : !reachable(st, b, a); }), idx.end());
         count = min(LIST_SIZE, int(idx.size()));
-        partial_sort(idx.begin(), idx.begin() + count, idx.end(), [&](int x, int y) { return w[x] > w[y]; });
+        partial_sort(idx.begin(), idx.begin() + count, idx.end(), by_score);
         copy(idx.begin(), idx.begin() + count, out);
     };
     for (int a = 0; a < n; ++a) {
-        fill(a, true, &next_of[size_t(a) * LIST_SIZE], next_count[a]);
-        fill(a, false, &prev_of[size_t(a) * LIST_SIZE], prev_count[a]);
-        if (next_count[a]) out_best[a] = arc_score(a, next_of[size_t(a) * LIST_SIZE]);
-        if (prev_count[a]) in_best[a] = arc_score(prev_of[size_t(a) * LIST_SIZE], a);
+        fill(a, true, &next_of[size_t(a) * LIST_SIZE], next_count[a], out_best[a]);
+        fill(a, false, &prev_of[size_t(a) * LIST_SIZE], prev_count[a], in_best[a]);
     }
 }
 
@@ -654,7 +674,7 @@ bool pair_move(State& st, uint64_t r, double inv_b, double target) {
     return places_best(st, place + from, k - from, inv_b, target);
 }
 
-vector<int> anneal(const vector<int>& start) {
+vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double hot = HOT) {
     State st;
     st.build(start);
     vector<int> best = st.ord;
@@ -670,7 +690,7 @@ vector<int> anneal(const vector<int>& start) {
     for (int k = 0; k < (1 << 16); ++k) log_u[k] = log((k + 0.5) / 65536.0);
     LIST_SIZE = min(LIST_SIZE, n - 1);
     build_penalty();
-    build_lists(st.G);
+    build_lists(st);
     double next_lists = 0.02;
 
     const double inv_b = 1.0 / double(B);
@@ -689,7 +709,7 @@ vector<int> anneal(const vector<int>& start) {
         ++samples;
     }
     scale = max(scale / max(samples, 1), 1e-12);
-    const double t_hot = HOT * scale, t_cold = COLD * scale, begin = elapsed(), span = max(TIME_LIMIT - begin, 1e-3);
+    const double t_hot = hot * scale, t_cold = COLD * scale, begin = elapsed(), span = max(until - begin, 1e-3);
     double temp = t_hot, cur = value_of(st.G, st.E, st.C), best_value = cur;
     double list_share = LIST_SHARE;
     ll tried[2] = {0, 0}, done[2] = {0, 0};
@@ -702,7 +722,7 @@ vector<int> anneal(const vector<int>& start) {
             if (frac >= 1) break;
             temp = t_hot * pow(t_cold / t_hot, frac);
             if (frac >= next_lists) {
-                build_lists(st.G), next_lists += 0.02;
+                build_lists(st), next_lists += 0.02;
                 if (ADAPT) {
                     const double by_list = double(done[1]) / double(max<ll>(tried[1], 1));
                     const double by_plain = double(done[0]) / double(max<ll>(tried[0], 1));
@@ -1003,6 +1023,59 @@ vector<int> greedy_order(double gain_weight) {
     return order;
 }
 
+int STAGE_SHARE = 50, REACH = 1;
+double HOT2 = 0.03;
+vector<int> given_lo, given_hi;
+
+bool full(int a) { return given_hi[a] - given_lo[a] == n - 1; }
+
+bool placed_ok(const vector<int>& order) {
+    if (int(order.size()) != n) return false;
+    vector<int> at(n, -1);
+    for (int k = 0; k < n; ++k) {
+        const int a = order[k];
+        if (a < 0 || a >= n || at[a] >= 0 || k < given_lo[a] || k > given_hi[a]) return false;
+        at[a] = k;
+    }
+    for (int a = 0; a < n; ++a)
+        for (int b = 0; b < n; ++b)
+            if (edge[a * n + b] && at[a] >= at[b]) return false;
+    return true;
+}
+
+bool only_pins() {
+    int pinned = 0;
+    for (int a = 0; a < n; ++a) {
+        if (!succ[a].empty() || (!full(a) && hi[a] > lo[a])) return false;
+        pinned += !full(a);
+    }
+    return pinned && 4 * pinned <= n;
+}
+
+bool only_precedence() {
+    bool any = false;
+    for (int a = 0; a < n; ++a) {
+        if (!full(a)) return false;
+        any |= !succ[a].empty();
+    }
+    return any;
+}
+
+vector<int> two_stages(const vector<int>& start) {
+    if (!only_pins()) return anneal(start);
+    const vector<int> true_lo = lo, true_hi = hi;
+    const vector<char> true_ok = arc_ok;
+    lo.assign(n, 0), hi.assign(n, n - 1);
+    build_arc_ok();
+    const vector<int> first = anneal(start, elapsed() + STAGE_SHARE / 100.0 * (TIME_LIMIT - elapsed()));
+    lo = true_lo, hi = true_hi, arc_ok = true_ok;
+    vector<int> rank(n);
+    for (int k = 0; k < n; ++k) rank[first[k]] = k;
+    vector<int> back = build_order(rank);
+    if (placed_ok(back) && cost_of(back) > B) back = cheapen(back, elapsed() + CHEAPEN_FIRST * TIME_LIMIT, 1);
+    return placed_ok(back) && cost_of(back) <= B ? anneal(back, TIME_LIMIT, HOT2) : anneal(start);
+}
+
 int main(int argc, char** argv) {
     if (argc > 1) TIME_LIMIT = atof(argv[1]);
     if (argc > 2) CHAIN_EVERY = atoi(argv[2]);
@@ -1011,7 +1084,10 @@ int main(int argc, char** argv) {
     if (argc > 5) GREEDY = atoi(argv[5]);
     if (argc > 6) PAIR_EVERY = atoi(argv[6]);
     if (argc > 7) PAIR_SIZE = min(atoi(argv[7]), MAX_PLACES / 2);
+    if (argc > 8) STAGE_SHARE = atoi(argv[8]);
+    if (argc > 9) REACH = atoi(argv[9]);
     read_input();
+    given_lo = lo, given_hi = hi;
     tighten();
     vector<int> order = build_order();
     reduce_edges();
@@ -1026,7 +1102,8 @@ int main(int argc, char** argv) {
             const vector<int> greedy = greedy_order(1.0 / max(double(Q_SUM + st.G), 1.0));
             if (!greedy.empty() && points_of(greedy) > points_of(order)) order = greedy;
         }
-        order = anneal(order);
+        reach_lists = REACH && only_precedence();
+        order = STAGE_SHARE ? two_stages(order) : anneal(order);
     }
     string out;
     for (int k = 0; k < n; ++k) out += to_string(order[k] + 1) + (k + 1 < n ? ' ' : '\n');

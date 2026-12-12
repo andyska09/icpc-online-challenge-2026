@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."
 src=experiments/40_reach_lists
 out_dir=scratch/40_reach_lists/test
 mkdir -p "$out_dir"
-fake=(-include "$src/fake_clock.hpp")
+fake=(-include tools/fake_clock.hpp)
 if ! out=$(g++-14 -std=c++20 -O2 -Wall -Wextra -o "$out_dir/test" "$src/test.cpp" 2>&1 &&
            clang++ -std=c++20 -O1 -g -fsanitize=address,undefined -o "$out_dir/test_san" "$src/test.cpp" 2>&1 &&
            g++-14 -std=c++20 -O2 -Wall -Wextra "${fake[@]}" -o "$out_dir/fake_best" solver/main.cpp 2>&1 &&
