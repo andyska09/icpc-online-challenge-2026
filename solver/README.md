@@ -1,12 +1,6 @@
-# Solver
-
-`main.cpp` is the solver to upload. The numbers are mean points for each instance of the holdout
-set (`instances/holdout`: 180 instances, 45 for each family). No experiment tunes on
-that set. `uv run tools/solver_table.py` measures the table again.
-
-| solver | what it is | gain | cost | risk | mixed | all | runs with 0 points | longest run | file size |
-|:--|:--|--:|--:|--:|--:|--:|--:|--:|--:|
-| `main.cpp` | simulated annealing with neighbour lists and chains of exchanges, from a greedy start order | 39.045 | 30.917 | 30.853 | 25.972 | 31.697 | 0 | 4.34 s | 30.8 KB |
-
-Leaders on the judge, mean points for each of the 25 preliminary tests, on 2026-12-11: place 1:
-36.57, place 2: 36.56, place 3: 36.55, place 10: 36.52.
+| commit | date | solver | score on the 25 preliminary tests |
+|:--|:--|:--|--:|
+| `bbfdaf7` | 2026-12-11 | 05_list_moves | 891.239 |
+| `520258b` | 2026-12-11 | 10_greedy_start | 898.003 |
+| `fba2b20` | 2026-12-12 | 30_candidate | 899.478 |
+| `5740976` | 2026-12-12 | 44_combined | |
