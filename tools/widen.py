@@ -1,6 +1,6 @@
 """Write copies of one instance in which the position intervals grow around the hidden order.
 
-uv run experiments/42_width_sweep/widen.py SOURCE.in SEED OUT_DIR WIDTH...
+uv run tools/widen.py SOURCE.in SEED OUT_DIR WIDTH...
 
 SOURCE.hidden holds the hidden order. WIDTH is an integer W or full.
 Agent i at position p of the hidden order gets [max(1, p - floor(a_i W)), min(N, p + floor(b_i W))],

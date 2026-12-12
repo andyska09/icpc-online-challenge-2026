@@ -1,7 +1,7 @@
 # 42_width_sweep
 
 **Question:** How do the points of the best solver change when the position intervals around a valid order grow from narrow to full, and where do they drop?
-**Setup:** `experiments/42_width_sweep/widen.py` writes copies of the 6 instances `uniform-none-narrow-edge` of the family `plain` in which the interval of each agent grows around its position in the hidden order, so that each copy allows every order of the copy before it, `solver/main.cpp` orders the agents of each copy, and the organizers' scorer gives the points.
+**Setup:** `tools/widen.py` writes copies of the 6 instances `uniform-none-narrow-edge` of the family `plain` in which the interval of each agent grows around its position in the hidden order, so that each copy allows every order of the copy before it, `solver/main.cpp` orders the agents of each copy, and the organizers' scorer gives the points.
 **Test:** the largest half-width of an interval, nine values, and the time limit, two values (4.3 s and 30 s).
 **Runs:** `bash experiments/42_width_sweep/run.sh`
 **Answer:** The points never drop: at 4.3 s they rise at each width, from 16.78 with every agent pinned to 73.22 with full intervals, but at width 10 the solver is 0.34 % below the proven best order (0.67 % at N = 500, and 0.66 % also at 30 s), and from width 20 to 160 a run of 30 s gives 0.41 % to 1.01 % more points, against 0.17 % with full intervals.

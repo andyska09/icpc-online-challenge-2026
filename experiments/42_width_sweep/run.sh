@@ -13,7 +13,7 @@ rm -rf "$set_dir"
 mkdir -p "$set_dir"
 head -1 "$src/manifest.tsv" > "$set_dir/manifest.tsv"
 awk -F'\t' '$3 == "uniform-none-narrow-edge" { print $1, $7 }' "$src/manifest.tsv" | while read -r file seed; do
-    uv run "$here/widen.py" "$src/$file" "$seed" "$set_dir" 0 2 5 10 20 40 80 160 full >> "$set_dir/manifest.tsv"
+    uv run tools/widen.py "$src/$file" "$seed" "$set_dir" 0 2 5 10 20 40 80 160 full >> "$set_dir/manifest.tsv"
     for copy in "$set_dir"/*_"${file#*_*_}"; do
         report=$(scratch/bin/local_scorer "$copy" "$src/${file%.in}.hidden")
         [[ $report == "valid: yes"* ]] || { echo "the hidden order is invalid for $copy"; exit 1; }
