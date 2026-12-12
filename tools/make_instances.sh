@@ -72,6 +72,22 @@ plan_pins() {
     done
 }
 
+MIRROR="plain:sparse-none-pinned-mid:150 plain:sparse-layers-mixed-loose:150 plain:uniform-chains-full-edge:400 cost:uniform-local-pinned-exact:150 plain:sparse-none-full-edge:450
+        plain:uniform-chains-full-edge:300 gain:block-none-mixed-exact:150 plain:sparse-none-pinned-exact:150 plain:uniform-many-mixed-tight:150 plain:block-chains-pinned-mid:400
+        plain:block-chains-pinned-mid:150 gain:uniform-many-mixed-tight:300 cost:uniform-local-pinned-exact:400 plain:sparse-layers-mixed-loose:150 plain:block-chains-pinned-mid:400
+        plain:sparse-none-pinned-exact:150 plain:block-chains-pinned-mid:400 mixed:block-pairs-wide-edge:400 plain:sparse-layers-mixed-loose:150 gain:block-none-mixed-exact:150
+        plain:sparse-layers-mixed-loose:150 cost:uniform-local-pinned-exact:450 plain:block-chains-pinned-mid:400 plain:corr-local-full-edge:150 gain:sparse-none-full-mid:300"
+
+plan_mirror() {
+    local seed=$1 cell copy
+    for cell in $MIRROR; do
+        for copy in 1 2 3 4; do
+            echo "${cell//:/ } $seed"
+            seed=$((seed + 1))
+        done
+    done
+}
+
 write_set() {
     local name=$1
     shift
@@ -92,6 +108,7 @@ case "${1:-all}" in
     judge_like) write_set judge_like plan_judge_like 4000 ;;
     plain) write_set plain plan_plain 3000 ;;
     pins) write_set pins plan_pins 7000 ;;
+    mirror) write_set mirror plan_mirror 48000 ;;
     small) write_small ;;
     all) write_set dev plan 1000; write_set holdout plan 2000; write_small ;;
 esac
