@@ -1,8 +1,3 @@
-#ifdef _WIN32
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#endif
 #include <algorithm>
 #include <bit>
 #include <chrono>
@@ -18,29 +13,10 @@
 using namespace std;
 using ll = long long;
 
-double TIME_LIMIT = 4.3, WALL_EXTRA = 0.3, CHEAPEN_ROUND = 0.05, CHEAPEN_FIRST = 0.05, REPAIR_END = 0.7, CHEAPEN_HEAT = 0.1;
+double TIME_LIMIT = 4.3, CHEAPEN_ROUND = 0.05, CHEAPEN_FIRST = 0.05, REPAIR_END = 0.7, CHEAPEN_HEAT = 0.1;
 
 const auto START = chrono::steady_clock::now();
-
-double idle_seconds([[maybe_unused]] double wall) {
-    static double idle = 0;
-#ifdef _WIN32
-    static double next_look = 0;
-    FILETIME made, ended, kernel, user;
-    if (wall >= next_look && GetProcessTimes(GetCurrentProcess(), &made, &ended, &kernel, &user)) {
-        const auto seconds = [](const FILETIME& t) { return 1e-7 * double((uint64_t(t.dwHighDateTime) << 32) | t.dwLowDateTime); };
-        idle = min(WALL_EXTRA, max(idle, wall - seconds(kernel) - seconds(user)));
-        next_look = wall + 0.05;
-    }
-#endif
-    return idle;
-}
-
-double elapsed() {
-    static double last = 0;
-    const double wall = chrono::duration<double>(chrono::steady_clock::now() - START).count();
-    return last = max(last, wall - idle_seconds(wall));
-}
+double elapsed() { return chrono::duration<double>(chrono::steady_clock::now() - START).count(); }
 
 struct Reader {
     vector<char> buf;
