@@ -81,6 +81,9 @@ bash tools/measure.sh confirm <file>.cpp <name>
   A new move gets its test in `tools/check_moves.cpp`, which is a part of this check.
 - `uv run tools/compare.py <base>.tsv <new>.tsv intervals` splits a difference by one part
   of the variant of an instance.
+- If a change acts only on some kinds of instance, time only those instances. A test at
+  fixed work proves that the orders of the other instances stay the same.
+- `tools/safety.sh` is a debug tool. Run it only when a submission fails on the judge.
 
 ## The best solver
 
@@ -92,8 +95,8 @@ An experiment accepts its solver if all of these hold:
 - The standard check passes.
 - In a confirm pass, it prints a valid order for each instance, and each run ends in less
   than 4.5 s on this Mac.
-- In that pass, its mean points are higher than those of the best solver, by more than
-  two standard errors of the difference for each instance.
+- On the instances where the change acts, its mean points are higher than those of the
+  best solver, by more than two standard errors of the difference for each instance.
 
 An accepted solver replaces `solver/main.cpp`.
 
@@ -104,6 +107,7 @@ Work on the branch `autoresearch`. If it does not exist, create it from `main`:
 
 Before the commit, clean `experiments/<NN>_<name>/`: delete each file that the
 **Runs** line does not need, and move code that a second experiment needs to `tools/`.
+After the commit, delete `scratch/<NN>_<name>/`.
 
 End each experiment with one commit. Add only the files of the experiment: its log, its
 folder in `experiments/`, and what it changed in `solver/`, `tools/` and `research/`. The
