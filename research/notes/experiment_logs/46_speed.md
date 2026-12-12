@@ -5,6 +5,7 @@
 **Test:** the version of the solver, before and after each speed-up, with its moves per second for each kind.
 **Runs:** `bash experiments/46_speed/run.sh`
 **Answer:** Other moves take 42 % of the time, chain moves 33 %, pair windows 17 % and list builds 6 %, and the same search at 1.32 times the speed with 300 agents and 1.38 times with 500 gives +0.019 ± 0.013 points for each instance on `plain`, +0.044 ± 0.015 on `judge_like` and +0.009 ± 0.004 in the confirm pass, against +0.081 and +0.121 for twice the time.
+**Judge:** 899.757 on the 25 preliminary tests, 2026-12-12
 
 ## Results
 
