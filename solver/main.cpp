@@ -13,7 +13,7 @@
 using namespace std;
 using ll = long long;
 
-double TIME_LIMIT = 4.30, CHEAPEN_ROUND = 0.05, CHEAPEN_FIRST = 0.05, REPAIR_END = 0.7, CHEAPEN_HEAT = 0.1;
+double TIME_LIMIT = 4.3, CHEAPEN_ROUND = 0.05, CHEAPEN_FIRST = 0.05, REPAIR_END = 0.7, CHEAPEN_HEAT = 0.1;
 
 const auto START = chrono::steady_clock::now();
 double elapsed() { return chrono::duration<double>(chrono::steady_clock::now() - START).count(); }
@@ -349,16 +349,14 @@ Delta swap_change(const State& st, int i, int j, ll c) {
 
 Delta swap_change(const State& st, int i, int j) { return swap_change(st, i, j, swap_cost(st, i, j)); }
 
-bool swap_keeps_order(const State& st, int i, int j) {
-    for (int s : succ[st.ord[i]])
+bool swap_valid(const State& st, int i, int j) {
+    const int a = st.ord[i], b = st.ord[j];
+    if (j > hi[a] || i < lo[b]) return false;
+    for (int s : succ[a])
         if (st.pos[s] <= j) return false;
-    for (int p : pred[st.ord[j]])
+    for (int p : pred[b])
         if (st.pos[p] >= i) return false;
     return true;
-}
-
-bool swap_valid(const State& st, int i, int j) {
-    return j <= hi[st.ord[i]] && i >= lo[st.ord[j]] && swap_keeps_order(st, i, j);
 }
 
 ll block_cost(const State& st, int i, int j, int k) {
@@ -384,19 +382,6 @@ Delta block_change(const State& st, int i, int j, int k, ll c) {
 
 Delta block_change(const State& st, int i, int j, int k) { return block_change(st, i, j, k, block_cost(st, i, j, k)); }
 
-bool block_keeps_order(const State& st, int i, int j, int k) {
-    if (j - i <= k - j - 1) {
-        for (int t = i; t <= j; ++t)
-            for (int s : succ[st.ord[t]])
-                if (st.pos[s] > j && st.pos[s] <= k) return false;
-    } else {
-        for (int t = j + 1; t <= k; ++t)
-            for (int p : pred[st.ord[t]])
-                if (st.pos[p] >= i && st.pos[p] <= j) return false;
-    }
-    return true;
-}
-
 bool block_valid(const State& st, int i, int j, int k) {
     const int len_x = j - i + 1, len_y = k - j;
     if (len_y <= MAX_RUN) {
@@ -411,7 +396,16 @@ bool block_valid(const State& st, int i, int j, int k) {
         for (int t = j + 1; t <= k; ++t)
             if (t - len_x < lo[st.ord[t]]) return false;
     }
-    return block_keeps_order(st, i, j, k);
+    if (len_x <= len_y) {
+        for (int t = i; t <= j; ++t)
+            for (int s : succ[st.ord[t]])
+                if (st.pos[s] > j && st.pos[s] <= k) return false;
+    } else {
+        for (int t = j + 1; t <= k; ++t)
+            for (int p : pred[st.ord[t]])
+                if (st.pos[p] >= i && st.pos[p] <= j) return false;
+    }
+    return true;
 }
 
 void run_range(const State& st, int i, int len, int& first, int& last) {
@@ -751,57 +745,6 @@ bool pair_move(State& st, uint64_t r, double inv_b, double target) {
     return places_best(st, place + from, k - from, inv_b, target);
 }
 
-double move_scale(const State& st, Rng& rng, double inv_qg, double inv_b) {
-    double scale = 0;
-    int samples = 0;
-    for (int k = 0; k < 20000 && samples < 2000; ++k) {
-        const int from = rng.below(n);
-        int first, last;
-        run_range(st, from, 1, first, last);
-        if (first == last) continue;
-        int to = first + rng.below(last - first);
-        if (to >= from) ++to;
-        const Delta d = to > from ? block_change(st, from, from, to) : block_change(st, to, from - 1, from);
-        scale += fabs(double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b);
-        ++samples;
-    }
-    return max(scale / max(samples, 1), 1e-12);
-}
-
-bool list_draw(const State& st, uint64_t r, int a, int& i, int& j, int& k) {
-    if (!next_count[a]) return false;
-    const int b = next_of[size_t(a) * LIST_SIZE + int(((r >> 24) & 255) * next_count[a] >> 8)];
-    const int pa = st.pos[a], pb = st.pos[b];
-    if (pb == pa + 1) return false;
-    const int len = 1 + int((r >> 32) % 3);
-    const bool second = (r >> 34) & 1, side = (r >> 35) & 1, which = (r >> 36) & 1;
-    const int pick = int((r >> 40) & 255);
-    auto leader = [&](int x) { return prev_count[x] ? st.pos[prev_of[size_t(x) * LIST_SIZE + (pick * prev_count[x] >> 8)]] : -9; };
-    auto follower = [&](int x) { return next_count[x] ? st.pos[next_of[size_t(x) * LIST_SIZE + (pick * next_count[x] >> 8)]] : -9; };
-    if (pb > pa) {
-        if (side) {
-            i = pa + 1, j = pb - 1;
-            k = !second ? pb + len - 1 : which ? leader(st.ord[i]) : follower(st.ord[j]) - 1;
-            return k >= pb && k < n;
-        }
-        j = pa, k = pb - 1;
-        i = !second ? pa - len + 1 : which ? leader(st.ord[j + 1]) + 1 : follower(st.ord[k]);
-        return i >= 0 && i <= pa;
-    }
-    i = pb, k = pa;
-    if (!second) j = side ? pb + len - 1 : pa - len;
-    else if (which) j = i > 0 ? follower(st.ord[i - 1]) - 1 : -1;
-    else j = k + 1 < n ? leader(st.ord[k + 1]) : -1;
-    return j >= pb && j < pa;
-}
-
-double next_list_share(double share, ll tried[2], ll done[2]) {
-    const double by_list = double(done[1]) / double(max<ll>(tried[1], 1));
-    const double by_plain = double(done[0]) / double(max<ll>(tried[0], 1));
-    tried[0] = tried[1] = done[0] = done[1] = 0;
-    return by_list + by_plain > 0 ? 0.5 * share + 0.5 * min(90.0, max(5.0, 100 * by_list / (by_list + by_plain))) : share;
-}
-
 vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double hot = HOT) {
     State st;
     st.build(start);
@@ -823,7 +766,20 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
 
     const double inv_b = 1.0 / double(B);
     double inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
-    const double scale = move_scale(st, rng, inv_qg, inv_b);
+    double scale = 0;
+    int samples = 0;
+    for (int k = 0; k < 20000 && samples < 2000; ++k) {
+        const int from = rng.below(n);
+        int first, last;
+        run_range(st, from, 1, first, last);
+        if (first == last) continue;
+        int to = first + rng.below(last - first);
+        if (to >= from) ++to;
+        const Delta d = to > from ? block_change(st, from, from, to) : block_change(st, to, from - 1, from);
+        scale += fabs(double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b);
+        ++samples;
+    }
+    scale = max(scale / max(samples, 1), 1e-12);
     const double t_hot = hot * scale, t_cold = COLD * scale, begin = elapsed(), span = max(until - begin, 1e-3);
     double temp = t_hot, cur = value_of(st.G, st.E, st.C), best_value = cur;
     double list_share = LIST_SHARE;
@@ -838,7 +794,13 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
             temp = t_hot * pow(t_cold / t_hot, frac);
             if (frac >= next_lists) {
                 build_lists(st), next_lists += 0.02;
-                if (ADAPT) list_share = next_list_share(list_share, tried, done);
+                if (ADAPT) {
+                    const double by_list = double(done[1]) / double(max<ll>(tried[1], 1));
+                    const double by_plain = double(done[0]) / double(max<ll>(tried[0], 1));
+                    if (by_list + by_plain > 0)
+                        list_share = 0.5 * list_share + 0.5 * min(90.0, max(5.0, 100 * by_list / (by_list + by_plain)));
+                    tried[0] = tried[1] = done[0] = done[1] = 0;
+                }
                 if (CHAIN_ADAPT && count[1]) {
                     const double now = elapsed(), other_seconds = max(now - slice_start - chain_seconds, 1e-9);
                     chain_seconds = max(chain_seconds, 1e-9);
@@ -879,7 +841,33 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
         const bool from_list = kind < list_share;
         ++tried[from_list];
         if (from_list) {
-            if (!list_draw(st, r, rng.below(n), i, j, k)) continue;
+            const int a = rng.below(n);
+            if (!next_count[a]) continue;
+            const int b = next_of[size_t(a) * LIST_SIZE + int(((r >> 24) & 255) * next_count[a] >> 8)];
+            const int pa = st.pos[a], pb = st.pos[b];
+            if (pb == pa + 1) continue;
+            const int len = 1 + int((r >> 32) % 3);
+            const bool second = (r >> 34) & 1, side = (r >> 35) & 1, which = (r >> 36) & 1;
+            const int pick = int((r >> 40) & 255);
+            auto leader = [&](int x) { return prev_count[x] ? st.pos[prev_of[size_t(x) * LIST_SIZE + (pick * prev_count[x] >> 8)]] : -9; };
+            auto follower = [&](int x) { return next_count[x] ? st.pos[next_of[size_t(x) * LIST_SIZE + (pick * next_count[x] >> 8)]] : -9; };
+            if (pb > pa) {
+                if (side) {
+                    i = pa + 1, j = pb - 1;
+                    k = !second ? pb + len - 1 : which ? leader(st.ord[i]) : follower(st.ord[j]) - 1;
+                    if (k < pb || k >= n) continue;
+                } else {
+                    j = pa, k = pb - 1;
+                    i = !second ? pa - len + 1 : which ? leader(st.ord[j + 1]) + 1 : follower(st.ord[k]);
+                    if (i < 0 || i > pa) continue;
+                }
+            } else {
+                i = pb, k = pa;
+                if (!second) j = side ? pb + len - 1 : pa - len;
+                else if (which) j = i > 0 ? follower(st.ord[i - 1]) - 1 : -1;
+                else j = k + 1 < n ? leader(st.ord[k + 1]) : -1;
+                if (j < pb || j >= pa) continue;
+            }
         } else if ((r >> 44) % 10 < 3) {
             i = rng.below(n);
             const int x = st.ord[i];
@@ -1157,193 +1145,6 @@ vector<int> two_stages(const vector<int>& start) {
     return placed_ok(back) && cost_of(back) <= B ? anneal(back, TIME_LIMIT, HOT2) : anneal(start);
 }
 
-int SOFT = 1, SOFT_SHARE = 50;
-double PRICE_MAX = 30, VALID_SHARE = 0.2;
-
-int dev(int a, int t) { return max({0, given_lo[a] - t, t - given_hi[a]}); }
-
-enum { NEAR_HI, PAST_HI, NEAR_LO, PAST_LO };
-
-struct Walls {
-    vector<uint64_t> bits[4][3];
-    ll DI = 0;
-
-    void build(const State& st) {
-        for (auto& kind : bits)
-            for (auto& b : kind) b.assign(n / 64 + 1, 0);
-        DI = 0;
-        for (int t = 0; t < n; ++t) DI += dev(st.ord[t], t);
-        refresh(st, 0, n - 1);
-    }
-    void refresh(const State& st, int from, int to) {
-        for (int w = from >> 6; w <= to >> 6; ++w) {
-            const int first = max(from, w * 64), last = min(to, w * 64 + 63);
-            uint64_t word[4][3] = {};
-            for (int t = first; t <= last; ++t) {
-                const int a = st.ord[t], above = given_hi[a] - t, below = t - given_lo[a];
-                for (int e = 0; e < 3; ++e) {
-                    word[NEAR_HI][e] |= uint64_t(above <= e) << (t & 63);
-                    word[PAST_HI][e] |= uint64_t(above < -e) << (t & 63);
-                    word[NEAR_LO][e] |= uint64_t(below <= e) << (t & 63);
-                    word[PAST_LO][e] |= uint64_t(below < -e) << (t & 63);
-                }
-            }
-            const uint64_t span = ~0ULL >> (63 - (last - first)) << (first & 63);
-            for (int kind = 0; kind < 4; ++kind)
-                for (int e = 0; e < 3; ++e) bits[kind][e][w] = (bits[kind][e][w] & ~span) | word[kind][e];
-        }
-    }
-};
-
-int ones(const vector<uint64_t>& bits, int a, int b) {
-    const int wa = a >> 6, wb = b >> 6;
-    const uint64_t head = ~0ULL << (a & 63), tail = ~0ULL >> (63 - (b & 63));
-    if (wa == wb) return popcount(bits[wa] & head & tail);
-    int c = popcount(bits[wa] & head) + popcount(bits[wb] & tail);
-    for (int w = wa + 1; w < wb; ++w) c += popcount(bits[w]);
-    return c;
-}
-
-ll shift_dev(const State& st, const Walls& wl, int a, int b, int d) {
-    ll s = 0;
-    if (abs(d) > 3) {
-        for (int t = a; t <= b; ++t) s += dev(st.ord[t], t + d) - dev(st.ord[t], t);
-        return s;
-    }
-    const auto& up = wl.bits[d > 0 ? NEAR_HI : NEAR_LO];
-    const auto& down = wl.bits[d > 0 ? PAST_LO : PAST_HI];
-    for (int e = 0; e < abs(d); ++e) s += ones(up[e], a, b) - ones(down[e], a, b);
-    return s;
-}
-
-void soft_range(const State& st, int i, int len, int& first, int& last) {
-    first = 0, last = n - len;
-    const int end = i + len - 1;
-    for (int t = i; t <= end; ++t) {
-        const int x = st.ord[t];
-        first = max(first, given_lo[x] - (t - i)), last = min(last, given_hi[x] - (t - i));
-        for (int p : pred[x])
-            if (st.pos[p] < i) first = max(first, st.pos[p] + 1);
-        for (int s : succ[x])
-            if (st.pos[s] > end) last = min(last, st.pos[s] - len);
-    }
-    first = min(first, i), last = max(last, i);
-}
-
-ll soft_dev(const State& st, const Walls& wl, int i, int j, int k) {
-    if (k < 0) {
-        const int a = st.ord[i], b = st.ord[j];
-        return dev(a, j) - dev(a, i) + dev(b, i) - dev(b, j);
-    }
-    return shift_dev(st, wl, i, j, k - j) + shift_dev(st, wl, j + 1, k, i - j - 1);
-}
-
-void soft_apply(State& st, Walls& wl, int i, int j, int k) {
-    if (k < 0) swap(st.ord[i], st.ord[j]), k = j;
-    else rotate_blocks(st.ord, i, j, k);
-    st.refresh(i, k), wl.refresh(st, i, k);
-}
-
-vector<int> soft_anneal(const vector<int>& start, double until, double hot, double cold) {
-    State st;
-    st.build(start);
-    Walls wl;
-    wl.build(st);
-    vector<int> best = st.ord;
-    Rng rng;
-    vector<double> log_u(1 << 16);
-    for (int k = 0; k < (1 << 16); ++k) log_u[k] = log((k + 0.5) / 65536.0);
-    LIST_SIZE = min(LIST_SIZE, n - 1);
-    build_penalty();
-    build_lists(st);
-    double next_lists = 0.02;
-    const double inv_b = 1.0 / double(B);
-    double inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
-    const double scale = move_scale(st, rng, inv_qg, inv_b);
-    const double t_hot = hot * scale, t_cold = cold * scale, begin = elapsed(), span = max(until - begin, 1e-3);
-    double temp = t_hot, lambda = 1, price = 0, raw = value_of(st.G, st.E, st.C), best_value = raw, list_share = LIST_SHARE;
-    ll tried[2] = {0, 0}, done[2] = {0, 0}, seen = 0, clean = 0;
-    for (ll it = 0;; ++it) {
-        if (!(it & 1023)) {
-            const double frac = (elapsed() - begin) / span;
-            if (frac >= 1) break;
-            temp = t_hot * pow(t_cold / t_hot, frac);
-            if (!(it & 32767) && seen) {
-                const double share = double(clean) / double(seen);
-                if (share < VALID_SHARE - 0.05) lambda = min(lambda * 1.2, PRICE_MAX);
-                else if (share > VALID_SHARE + 0.05) lambda = max(lambda * 0.85, 0.01);
-                seen = clean = 0;
-            }
-            price = lambda * temp;
-            if (frac >= next_lists) {
-                build_lists(st), next_lists += 0.02;
-                if (ADAPT) list_share = next_list_share(list_share, tried, done);
-            }
-        }
-        ++seen, clean += !wl.DI;
-        const uint64_t r = rng.next();
-        const int kind = int((r >> 16) % 100);
-        int i, j, k = -1;
-        const bool from_list = kind < list_share;
-        ++tried[from_list];
-        if (from_list) {
-            if (!list_draw(st, r, rng.below(n), i, j, k)) continue;
-        } else if ((r >> 44) % 10 < 3) {
-            i = rng.below(n);
-            int first, last;
-            soft_range(st, i, 1, first, last);
-            if ((r >> 32) & 1) first = max(first, i - 16), last = min(last, i + 16);
-            if (first == last) continue;
-            j = first + rng.below(last - first);
-            if (j >= i) ++j;
-            if (i > j) swap(i, j);
-        } else {
-            const int len = (r >> 24) % 10 < 7 ? 1 : 2 + int((r >> 28) & 1);
-            if (len >= n) continue;
-            const int from = rng.below(n - len + 1);
-            int first, last;
-            soft_range(st, from, len, first, last);
-            if ((r >> 32) & 1) first = max(first, from - 16), last = min(last, from + 16);
-            if (first == last) continue;
-            int to = first + rng.below(last - first);
-            if (to >= from) ++to;
-            if (to > from) i = from, j = from + len - 1, k = to + len - 1;
-            else i = to, j = from - 1, k = from + len - 1;
-        }
-        const ll c = k < 0 ? swap_cost(st, i, j) : block_cost(st, i, j, k);
-        if (st.C + c > B) continue;
-        const Delta d = k < 0 ? swap_change(st, i, j, c) : block_change(st, i, j, k, c);
-        const ll d_i = soft_dev(st, wl, i, j, k);
-        const double threshold = temp * log_u[r & 65535] + price * double(d_i);
-        if (double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b < threshold) continue;
-        const double next = value_of(st.G + d.g, st.E + d.e, st.C + d.c);
-        if (next - raw < threshold || !(k < 0 ? swap_keeps_order(st, i, j) : block_keeps_order(st, i, j, k))) continue;
-        soft_apply(st, wl, i, j, k);
-        st.G += d.g, st.E += d.e, st.C += d.c, wl.DI += d_i;
-        ++done[from_list];
-        raw = next;
-        inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
-        if (!wl.DI && raw > best_value) best_value = raw, best = st.ord;
-    }
-    vector<int> rank(n);
-    for (int a = 0; a < n; ++a) rank[a] = st.pos[a];
-    const vector<int> fixed = build_order(rank);
-    return placed_ok(fixed) && points_of(fixed) > best_value ? fixed : best;
-}
-
-bool soft_acts() {
-    bool order = false, walls = false;
-    for (int a = 0; a < n; ++a) order |= !succ[a].empty(), walls |= !full(a);
-    return SOFT && n >= 3 && order && walls;
-}
-
-vector<int> soft_walls(const vector<int>& start) {
-    const double mid = HOT * pow(COLD / HOT, SOFT_SHARE / 100.0);
-    vector<int> first = soft_anneal(start, elapsed() + SOFT_SHARE / 100.0 * (TIME_LIMIT - elapsed()), HOT, mid);
-    if (!placed_ok(first) || cost_of(first) > B) first = start;
-    return anneal(first, TIME_LIMIT, mid);
-}
-
 int main(int argc, char** argv) {
     if (argc > 1) TIME_LIMIT = atof(argv[1]);
     if (argc > 2) CHAIN_EVERY = atoi(argv[2]);
@@ -1354,7 +1155,6 @@ int main(int argc, char** argv) {
     if (argc > 7) PAIR_SIZE = min(atoi(argv[7]), MAX_PLACES / 2);
     if (argc > 8) STAGE_SHARE = atoi(argv[8]);
     if (argc > 9) REACH = atoi(argv[9]);
-    if (argc > 10) SOFT = atoi(argv[10]);
     read_input();
     given_lo = lo, given_hi = hi;
     tighten();
@@ -1372,7 +1172,7 @@ int main(int argc, char** argv) {
             if (!greedy.empty() && points_of(greedy) > points_of(order)) order = greedy;
         }
         reach_lists = REACH && only_precedence();
-        order = soft_acts() ? soft_walls(order) : STAGE_SHARE ? two_stages(order) : anneal(order);
+        order = STAGE_SHARE ? two_stages(order) : anneal(order);
     }
     string out;
     for (int k = 0; k < n; ++k) out += to_string(order[k] + 1) + (k + 1 < n ? ' ' : '\n');

@@ -5,6 +5,7 @@
 **Test:** the soft part, on or off.
 **Runs:** `bash experiments/49_soft_fast/run.sh`
 **Answer:** Yes, a little: at 4.3 s the soft part adds +0.031 ± 0.009 points for each instance on the 180 new instances (+0.115 ± 0.018 where agents are pinned, but -0.019 ± 0.012 with wide intervals and -0.011 ± 0.005 with narrow ones), +0.109 ± 0.030 on `plain`, +0.131 ± 0.028 on `judge_like`, +0.009 ± 0.005 on dev, +0.007 ± 0.004 on holdout, +0.085 ± 0.030 and +0.057 ± 0.039 on the two judge mirrors (-0.097 ± 0.074 on the 12 instances `uniform-chains-pin10-edge`) and +0.049 ± 0.007 on all 556 such instances, while at fixed work every other order stays the same; the standard check passes, and the confirm pass gives +0.008 ± 0.004 on the 180 dev instances, with each order valid and the longest run 4.325 s.
+**Judge:** 894.304 on the 25 preliminary tests, 2026-12-13
 
 ## Results
 
