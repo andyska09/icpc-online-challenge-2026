@@ -88,6 +88,14 @@ plan_mirror() {
     done
 }
 
+MIRROR2_CHANGES="10:plain:uniform-chains-pin10-edge:400 17:plain:uniform-chains-pin10-edge:400 23:plain:uniform-chains-pin10-edge:400"
+
+plan_mirror2() {
+    local cells=($MIRROR) change
+    for change in $MIRROR2_CHANGES; do cells[${change%%:*}-1]=${change#*:}; done
+    MIRROR="${cells[*]}" plan_mirror "$1"
+}
+
 write_set() {
     local name=$1
     shift
@@ -109,6 +117,7 @@ case "${1:-all}" in
     plain) write_set plain plan_plain 3000 ;;
     pins) write_set pins plan_pins 7000 ;;
     mirror) write_set mirror plan_mirror 48000 ;;
+    mirror2) write_set mirror2 plan_mirror2 51500 ;;
     small) write_small ;;
     all) write_set dev plan 1000; write_set holdout plan 2000; write_small ;;
 esac

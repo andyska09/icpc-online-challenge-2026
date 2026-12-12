@@ -158,11 +158,15 @@ def win_pin(rng, pos, n):
     return pos.copy(), pos.copy()
 
 
-def win_pinned(rng, pos, n):
-    lo, hi = win_full(rng, pos, n)
-    fixed = (pos == 1) | (pos == n) | (rng.random(n) < 0.03)
-    lo[fixed] = hi[fixed] = pos[fixed]
-    return lo, hi
+def win_pinned(share):
+
+    def win(rng, pos, n):
+        lo, hi = win_full(rng, pos, n)
+        fixed = (pos == 1) | (pos == n) | (rng.random(n) < share)
+        lo[fixed] = hi[fixed] = pos[fixed]
+        return lo, hi
+
+    return win
 
 
 def win_mixed(rng, pos, n):
@@ -188,8 +192,8 @@ AGENTS = {'uniform': agents_iid, 'block': agents_role, 'sparse': agents_iid, 'co
           'safe': agents_iid, 'needle': agents_iid}
 PRECS = {'none': prec_none, 'pairs': prec_pairs, 'many': prec_many, 'chains': prec_chains,
          'layers': prec_layers, 'local': prec_local}
-WINS = {'full': win_full, 'wide': win_wide, 'narrow': win_narrow, 'pinned': win_pinned,
-        'mixed': win_mixed}
+WINS = {'full': win_full, 'wide': win_wide, 'narrow': win_narrow, 'pinned': win_pinned(0.03),
+        'pin10': win_pinned(0.10), 'pin25': win_pinned(0.25), 'pin50': win_pinned(0.50), 'mixed': win_mixed}
 
 
 def costs(orders, l0, o, pin, pout):
