@@ -46,7 +46,7 @@ struct Reader {
 int n;
 ll L0, B;
 vector<ll> Q, O, pin, pout;
-vector<int> S, R;
+vector<uint32_t> SR;
 vector<vector<int>> succ, pred;
 vector<char> edge;
 vector<int> lo, hi;
@@ -58,9 +58,9 @@ void read_input() {
     B = in.integer();
     Q.resize(n), O.resize(n), pin.resize(n), pout.resize(n);
     for (int i = 0; i < n; ++i) Q[i] = in.milli(), O[i] = in.integer(), pin[i] = in.integer(), pout[i] = in.integer();
-    S.resize(size_t(n) * n), R.resize(size_t(n) * n);
-    for (int& s : S) s = int(in.milli());
-    for (int& r : R) r = int(in.milli());
+    SR.resize(size_t(n) * n);
+    for (uint32_t& s : SR) s = uint32_t(in.milli());
+    for (uint32_t& s : SR) s |= uint32_t(in.milli()) << 17;
     int m = int(in.integer());
     succ.assign(n, {}), pred.assign(n, {}), edge.assign(size_t(n) * n, 0);
     for (int e = 0; e < m; ++e) {
@@ -70,6 +70,13 @@ void read_input() {
     lo.resize(n), hi.resize(n);
     for (int i = 0; i < n; ++i) lo[i] = int(in.integer()) - 1, hi[i] = int(in.integer()) - 1;
 }
+
+template <int shift, uint32_t mask>
+struct Packed {
+    int operator[](int e) const { return int(SR[e] >> shift & mask); }
+};
+constexpr Packed<0, 0x1FFFF> S;
+constexpr Packed<17, 0x7FFF> R;
 
 void tighten() {
     vector<int> waiting(n), topo;
@@ -195,17 +202,17 @@ vector<int> repair(vector<int> order, double until = TIME_LIMIT) {
     return best;
 }
 
-vector<char> arc_ok;
+vector<char> arc_ok, arc_ok_back;
 int words;
 vector<uint64_t> reach_set, far_set;
 
 bool has(const vector<uint64_t>& set, int u, int v) { return set[size_t(u) * words + (v >> 6)] >> (v & 63) & 1; }
 
 void build_arc_ok() {
-    arc_ok.assign(size_t(n) * n, 0);
+    arc_ok.assign(size_t(n) * n, 0), arc_ok_back.assign(size_t(n) * n, 0);
     for (int a = 0; a < n; ++a)
         for (int b = 0; b < n; ++b)
-            arc_ok[a * n + b] = a != b && !has(reach_set, b, a) && !has(far_set, a, b) && max(lo[a], lo[b] - 1) <= min(hi[a], hi[b] - 1);
+            arc_ok_back[b * n + a] = arc_ok[a * n + b] = a != b && !has(reach_set, b, a) && !has(far_set, a, b) && max(lo[a], lo[b] - 1) <= min(hi[a], hi[b] - 1);
 }
 
 void reduce_edges() {
@@ -240,50 +247,71 @@ void reduce_edges() {
 
 constexpr int MAX_RUN = 3;
 
+void rotate_blocks(vector<int>& ord, int i, int j, int k) {
+    int* p = ord.data();
+    int keep[MAX_RUN];
+    if (j - i < MAX_RUN) {
+        copy(p + i, p + j + 1, keep);
+        copy(p + j + 1, p + k + 1, p + i);
+        copy(keep, keep + (j - i + 1), p + i + (k - j));
+    } else if (k - j <= MAX_RUN) {
+        copy(p + j + 1, p + k + 1, keep);
+        copy_backward(p + i, p + j + 1, p + k + 1);
+        copy(keep, keep + (k - j), p + i);
+    } else {
+        rotate(p + i, p + j + 1, p + k + 1);
+    }
+}
+
 struct State {
     vector<int> ord, pos;
     vector<ll> pre_o, pre_p;
     vector<uint64_t> stuck_lo[MAX_RUN], stuck_hi[MAX_RUN];
+    uint64_t any_lo[MAX_RUN] = {}, any_hi[MAX_RUN] = {};
     ll G = 0, E = 0, C = 0;
 
     void build(const vector<int>& order) {
         ord = order;
         pos.assign(n, 0), pre_o.assign(n + 1, 0), pre_p.assign(n + 1, 0);
-        for (int s = 0; s < MAX_RUN; ++s) stuck_lo[s].assign(n / 64 + 1, 0), stuck_hi[s].assign(n / 64 + 1, 0);
+        for (int s = 0; s < MAX_RUN; ++s) stuck_lo[s].assign(n / 64 + 1, 0), stuck_hi[s].assign(n / 64 + 1, 0), any_lo[s] = any_hi[s] = 0;
         G = E = 0, C = cost_of(order);
         for (int k = 0; k + 1 < n; ++k) G += S[ord[k] * n + ord[k + 1]], E += R[ord[k] * n + ord[k + 1]];
         refresh(0, n - 1);
     }
     void refresh(int from, int to) {
-        for (int k = from; k <= to; ++k) {
-            const int a = ord[k];
-            pos[a] = k;
-            pre_o[k + 1] = pre_o[k] + O[a];
-            pre_p[k + 1] = pre_p[k] + pin[a];
-            const uint64_t bit = 1ULL << (k & 63);
+        for (int w = from >> 6; w <= to >> 6; ++w) {
+            const int first = max(from, w * 64), last = min(to, w * 64 + 63);
+            uint64_t low[MAX_RUN] = {}, high[MAX_RUN] = {};
+            for (int k = first; k <= last; ++k) {
+                const int a = ord[k], below = k - lo[a], above = hi[a] - k;
+                pos[a] = k;
+                pre_o[k + 1] = pre_o[k] + O[a];
+                pre_p[k + 1] = pre_p[k] + pin[a];
+                for (int s = 0; s < MAX_RUN; ++s) low[s] |= uint64_t(below <= s) << (k & 63), high[s] |= uint64_t(above <= s) << (k & 63);
+            }
+            const uint64_t span = ~0ULL >> (63 - (last - first)) << (first & 63);
             for (int s = 0; s < MAX_RUN; ++s) {
-                uint64_t& l = stuck_lo[s][k >> 6];
-                l = k - lo[a] <= s ? l | bit : l & ~bit;
-                uint64_t& h = stuck_hi[s][k >> 6];
-                h = hi[a] - k <= s ? h | bit : h & ~bit;
+                stuck_lo[s][w] = (stuck_lo[s][w] & ~span) | low[s], stuck_hi[s][w] = (stuck_hi[s][w] & ~span) | high[s];
+                any_lo[s] = (any_lo[s] & ~(1ULL << w)) | uint64_t(stuck_lo[s][w] != 0) << w;
+                any_hi[s] = (any_hi[s] & ~(1ULL << w)) | uint64_t(stuck_hi[s][w] != 0) << w;
             }
         }
     }
-    int next_set(const vector<uint64_t>& bits, int from) const {
+    int next_set(const vector<uint64_t>& bits, uint64_t any, int from) const {
         if (from >= n) return n;
-        for (int w = from >> 6; w < int(bits.size()); ++w) {
-            const uint64_t b = w == from >> 6 ? bits[w] >> (from & 63) << (from & 63) : bits[w];
-            if (b) return w * 64 + countr_zero(b);
-        }
-        return n;
+        const int w = from >> 6;
+        const uint64_t b = bits[w] >> (from & 63) << (from & 63), later = any & (~1ULL << w);
+        if (b) return w * 64 + countr_zero(b);
+        return later ? countr_zero(later) * 64 + countr_zero(bits[countr_zero(later)]) : n;
     }
-    int prev_set(const vector<uint64_t>& bits, int from) const {
+    int prev_set(const vector<uint64_t>& bits, uint64_t any, int from) const {
         if (from < 0) return -1;
-        for (int w = from >> 6; w >= 0; --w) {
-            const uint64_t b = w == from >> 6 ? bits[w] << (63 - (from & 63)) >> (63 - (from & 63)) : bits[w];
-            if (b) return w * 64 + 63 - countl_zero(b);
-        }
-        return -1;
+        const int w = from >> 6;
+        const uint64_t b = bits[w] << (63 - (from & 63)) >> (63 - (from & 63)), earlier = any & ((1ULL << w) - 1);
+        if (b) return w * 64 + 63 - countl_zero(b);
+        if (!earlier) return -1;
+        const int v = 63 - countl_zero(earlier);
+        return v * 64 + 63 - countl_zero(bits[v]);
     }
 };
 
@@ -297,7 +325,13 @@ struct Delta {
     ll g, e, c;
 };
 
-Delta swap_change(const State& st, int i, int j) {
+ll swap_cost(const State& st, int i, int j) {
+    const int a = st.ord[i], b = st.ord[j];
+    const ll mid_o = st.pre_o[j] - st.pre_o[i + 1], mid_p = st.pre_p[j] - st.pre_p[i + 1];
+    return (pin[a] - pin[b]) * mid_o + (O[b] - O[a]) * mid_p + O[b] * pin[a] - O[a] * pin[b];
+}
+
+Delta swap_change(const State& st, int i, int j, ll c) {
     const int* ord = st.ord.data();
     const int a = ord[i], b = ord[j];
     ll g = 0, e = 0;
@@ -310,9 +344,10 @@ Delta swap_change(const State& st, int i, int j) {
         arc(a, ord[i + 1], -1), arc(b, ord[i + 1], 1);
         arc(ord[j - 1], b, -1), arc(ord[j - 1], a, 1);
     }
-    const ll mid_o = st.pre_o[j] - st.pre_o[i + 1], mid_p = st.pre_p[j] - st.pre_p[i + 1];
-    return {g, e, (pin[a] - pin[b]) * mid_o + (O[b] - O[a]) * mid_p + O[b] * pin[a] - O[a] * pin[b]};
+    return {g, e, c};
 }
+
+Delta swap_change(const State& st, int i, int j) { return swap_change(st, i, j, swap_cost(st, i, j)); }
 
 bool swap_valid(const State& st, int i, int j) {
     const int a = st.ord[i], b = st.ord[j];
@@ -324,7 +359,13 @@ bool swap_valid(const State& st, int i, int j) {
     return true;
 }
 
-Delta block_change(const State& st, int i, int j, int k) {
+ll block_cost(const State& st, int i, int j, int k) {
+    const ll x_o = st.pre_o[j + 1] - st.pre_o[i], x_p = st.pre_p[j + 1] - st.pre_p[i];
+    const ll y_o = st.pre_o[k + 1] - st.pre_o[j + 1], y_p = st.pre_p[k + 1] - st.pre_p[j + 1];
+    return x_p * y_o - x_o * y_p;
+}
+
+Delta block_change(const State& st, int i, int j, int k, ll c) {
     const int* ord = st.ord.data();
     const int x0 = ord[i], x1 = ord[j], y0 = ord[j + 1], y1 = ord[k];
     ll g = S[y1 * n + x0] - S[x1 * n + y0], e = R[y1 * n + x0] - R[x1 * n + y0];
@@ -336,17 +377,25 @@ Delta block_change(const State& st, int i, int j, int k) {
         const int q = ord[k + 1];
         g += S[x1 * n + q] - S[y1 * n + q], e += R[x1 * n + q] - R[y1 * n + q];
     }
-    const ll x_o = st.pre_o[j + 1] - st.pre_o[i], x_p = st.pre_p[j + 1] - st.pre_p[i];
-    const ll y_o = st.pre_o[k + 1] - st.pre_o[j + 1], y_p = st.pre_p[k + 1] - st.pre_p[j + 1];
-    return {g, e, x_p * y_o - x_o * y_p};
+    return {g, e, c};
 }
+
+Delta block_change(const State& st, int i, int j, int k) { return block_change(st, i, j, k, block_cost(st, i, j, k)); }
 
 bool block_valid(const State& st, int i, int j, int k) {
     const int len_x = j - i + 1, len_y = k - j;
-    for (int t = i; t <= j; ++t)
-        if (t + len_y > hi[st.ord[t]]) return false;
-    for (int t = j + 1; t <= k; ++t)
-        if (t - len_x < lo[st.ord[t]]) return false;
+    if (len_y <= MAX_RUN) {
+        if (st.next_set(st.stuck_hi[len_y - 1], st.any_hi[len_y - 1], i) <= j) return false;
+    } else {
+        for (int t = i; t <= j; ++t)
+            if (t + len_y > hi[st.ord[t]]) return false;
+    }
+    if (len_x <= MAX_RUN) {
+        if (st.next_set(st.stuck_lo[len_x - 1], st.any_lo[len_x - 1], j + 1) <= k) return false;
+    } else {
+        for (int t = j + 1; t <= k; ++t)
+            if (t - len_x < lo[st.ord[t]]) return false;
+    }
     if (len_x <= len_y) {
         for (int t = i; t <= j; ++t)
             for (int s : succ[st.ord[t]])
@@ -361,8 +410,8 @@ bool block_valid(const State& st, int i, int j, int k) {
 
 void run_range(const State& st, int i, int len, int& first, int& last) {
     const int end = i + len - 1;
-    first = st.prev_set(st.stuck_hi[len - 1], i - 1) + 1;
-    last = st.next_set(st.stuck_lo[len - 1], end + 1) - len;
+    first = st.prev_set(st.stuck_hi[len - 1], st.any_hi[len - 1], i - 1) + 1;
+    last = st.next_set(st.stuck_lo[len - 1], st.any_lo[len - 1], end + 1) - len;
     for (int t = i; t <= end; ++t) {
         const int x = st.ord[t];
         first = max(first, lo[x] - (t - i));
@@ -403,18 +452,16 @@ void build_penalty() {
     for (int a = 0; a < n; ++a) by_ratio[a] = a;
     stable_sort(by_ratio.begin(), by_ratio.end(), smith_less);
     const double unit = COST_WEIGHT / double(B);
+    vector<int> o(n), p(n), ahead(n);
+    for (int x = 0; x < n; ++x) o[x] = int(O[by_ratio[x]]), p[x] = int(pin[by_ratio[x]]);
     for (int x = 0; x < n; ++x) {
         const int a = by_ratio[x];
-        double between = 0;
+        for (int z = x + 1; z < n; ++z) ahead[z] = p[x] * o[z] - o[x] * p[z];
         for (int y = x + 1; y < n; ++y) {
             const int b = by_ratio[y];
-            if (y > x + 1) {
-                between = 0;
-                for (int z = x + 1; z < y; ++z) {
-                    const int m = by_ratio[z];
-                    between += double(min(pin[a] * O[m] - O[a] * pin[m], pin[m] * O[b] - O[m] * pin[b]));
-                }
-            }
+            ll sum = 0;
+            for (int z = x + 1; z < y; ++z) sum += min(ahead[z], p[z] * o[y] - o[z] * p[y]);
+            const double between = double(sum);
             penalty[a * n + b] = unit * between;
             penalty[b * n + a] = unit * (between + double(pin[a] * O[b] - O[a] * pin[b]));
         }
@@ -422,12 +469,9 @@ void build_penalty() {
 }
 
 vector<int> next_of, prev_of, next_count, prev_count;
-vector<double> out_best, in_best;
-double list_gain_weight;
+vector<double> out_best, in_best, arc_value, arc_back;
 
-double arc_score(int a, int b) {
-    return double(S[a * n + b]) * list_gain_weight - 2e-6 * double(R[a * n + b]) - penalty[a * n + b];
-}
+double arc_score(int a, int b) { return arc_value[a * n + b]; }
 
 bool reach_lists = false;
 vector<int> span_lo, span_hi;
@@ -438,30 +482,36 @@ bool reachable(const State& st, int a, int b) {
 }
 
 void build_lists(const State& st) {
-    const double gain_weight = list_gain_weight = 1.0 / max(double(Q_SUM + st.G), 1e-9);
+    const double gain_weight = 1.0 / max(double(Q_SUM + st.G), 1e-9);
+    arc_value.resize(size_t(n) * n), arc_back.resize(size_t(n) * n);
+    for (int a0 = 0; a0 < n; a0 += 8)
+        for (int b0 = 0; b0 < n; b0 += 8)
+            for (int a = a0; a < min(n, a0 + 8); ++a)
+                for (int b = b0; b < min(n, b0 + 8); ++b) {
+                    const int e = a * n + b;
+                    arc_back[b * n + a] = arc_value[e] = double(S[e]) * gain_weight - 2e-6 * double(R[e]) - penalty[e];
+                }
     out_best.assign(n, 0), in_best.assign(n, 0);
     next_of.assign(size_t(n) * LIST_SIZE, 0), prev_of.assign(size_t(n) * LIST_SIZE, 0);
     next_count.assign(n, 0), prev_count.assign(n, 0);
-    vector<double> w(n);
-    vector<int> idx;
+    vector<int> idx(n);
+    const double* w = nullptr;
     span_lo.resize(n), span_hi.resize(n);
     for (int x = 0; reach_lists && x < n; ++x) run_range(st, st.pos[x], 1, span_lo[x], span_hi[x]);
     auto by_score = [&](int x, int y) { return w[x] > w[y]; };
     auto fill = [&](int a, bool follower, int* out, int& count, double& head) {
-        idx.clear();
-        for (int b = 0; b < n; ++b) {
-            const int e = follower ? a * n + b : b * n + a;
-            if (!arc_ok[e]) continue;
-            w[b] = double(S[e]) * gain_weight - 2e-6 * double(R[e]) - penalty[e];
-            idx.push_back(b);
-        }
-        if (idx.empty()) return;
-        const int top = *min_element(idx.begin(), idx.end(), by_score);
+        const char* ok = (follower ? arc_ok : arc_ok_back).data() + size_t(a) * n;
+        w = (follower ? arc_value : arc_back).data() + size_t(a) * n;
+        int* list = idx.data();
+        int size = 0;
+        for (int b = 0; b < n; ++b) list[size] = b, size += ok[b];
+        if (!size) return;
+        const int top = *min_element(list, list + size, by_score);
         head = follower ? arc_score(a, top) : arc_score(top, a);
-        if (reach_lists) idx.erase(remove_if(idx.begin(), idx.end(), [&](int b) { return follower ? !reachable(st, a, b) : !reachable(st, b, a); }), idx.end());
-        count = min(LIST_SIZE, int(idx.size()));
-        partial_sort(idx.begin(), idx.begin() + count, idx.end(), by_score);
-        copy(idx.begin(), idx.begin() + count, out);
+        if (reach_lists) size = int(remove_if(list, list + size, [&](int b) { return follower ? !reachable(st, a, b) : !reachable(st, b, a); }) - list);
+        count = min(LIST_SIZE, size);
+        partial_sort(list, list + count, list + size, by_score);
+        copy(list, list + count, out);
     };
     for (int a = 0; a < n; ++a) {
         fill(a, true, &next_of[size_t(a) * LIST_SIZE], next_count[a], out_best[a]);
@@ -488,13 +538,15 @@ bool best_move_at(const State& st, int t, double inv_b, const vector<pair<int, i
             if (arc.first == ord[at] && arc.second == ord[at + 1]) return true;
         return false;
     };
+    auto loss = [&](int a, int b) { return max(out_best[a], in_best[b]) - arc_value[a * n + b]; };
     auto consider = [&](int i, int j, int k) {
         if (i < 0 || j < i || k <= j || k >= n) return;
-        const Delta d = block_change(st, i, j, k);
-        if (st.C + d.c > B) return;
-        double worst = regret(ord[k], ord[i]);
-        if (i > 0) worst = max(worst, regret(ord[i - 1], ord[j + 1]));
-        if (k + 1 < n) worst = max(worst, regret(ord[j], ord[k + 1]));
+        const ll c = block_cost(st, i, j, k);
+        if (st.C + c > B) return;
+        const Delta d = block_change(st, i, j, k, c);
+        double worst = loss(ord[k], ord[i]);
+        if (i > 0) worst = max(worst, loss(ord[i - 1], ord[j + 1]));
+        if (k + 1 < n) worst = max(worst, loss(ord[j], ord[k + 1]));
         const double rank = double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b + worst;
         if (rank <= best.rank || kept(i - 1) || kept(j) || kept(k) || !block_valid(st, i, j, k)) return;
         best = {i, j, k, rank, d};
@@ -531,7 +583,7 @@ bool best_move_at(const State& st, int t, double inv_b, const vector<pair<int, i
 }
 
 void apply_block(State& st, int i, int j, int k, const Delta& d, int sign) {
-    rotate(st.ord.begin() + i, st.ord.begin() + j + 1, st.ord.begin() + k + 1);
+    rotate_blocks(st.ord, i, j, k);
     st.refresh(i, k);
     st.G += sign * d.g, st.E += sign * d.e, st.C += sign * d.c;
 }
@@ -558,10 +610,14 @@ bool chain_move(State& st, int t, double target, double inv_b) {
         }
         if (worst < 0 || now + worst < target) break;
     }
+    int from = n, to = -1;
     for (size_t h = done.size(); h-- > 0;) {
         const Move& m = done[h];
-        apply_block(st, m.i, m.i + (m.k - m.j) - 1, m.k, m.d, -1);
+        rotate_blocks(st.ord, m.i, m.i + (m.k - m.j) - 1, m.k);
+        st.G -= m.d.g, st.E -= m.d.e, st.C -= m.d.c;
+        from = min(from, m.i), to = max(to, m.k);
     }
+    if (to >= 0) st.refresh(from, to);
     return false;
 }
 
@@ -569,9 +625,10 @@ constexpr int MAX_PLACES = 8;
 int PAIR_EVERY = 1000, PAIR_SIZE = 4;
 
 bool places_best(State& st, const int* place, int k, double inv_b, double target) {
-    static double f[(1 << MAX_PLACES) * MAX_PLACES], arc[MAX_PLACES][MAX_PLACES], left[MAX_PLACES][MAX_PLACES], right[MAX_PLACES][MAX_PLACES];
+    static double f[(1 << MAX_PLACES) * MAX_PLACES], arc_to[MAX_PLACES][MAX_PLACES], left[MAX_PLACES][MAX_PLACES], right[MAX_PLACES][MAX_PLACES];
     static double pay[MAX_PLACES], base[MAX_PLACES], gap[MAX_PLACES];
     static signed char from[(1 << MAX_PLACES) * MAX_PLACES];
+    static int seen[1 << MAX_PLACES], fits[MAX_PLACES];
     static ll o_of[1 << MAX_PLACES], old_o[MAX_PLACES + 1];
     static int win[MAX_PLACES], need[MAX_PLACES], best[MAX_PLACES], first[MAX_PLACES], final[MAX_PLACES];
     static bool joined[MAX_PLACES + 1];
@@ -598,7 +655,7 @@ bool places_best(State& st, const int* place, int k, double inv_b, double target
         pay[x] = double(pin[a]) * inv_b;
         for (int y = 0; y < k; ++y) {
             if (edge[win[y] * n + a]) need[x] |= 1 << y;
-            arc[y][x] = score(win[y], a);
+            arc_to[x][y] = score(win[y], a);
         }
         for (int j = 0; j < k; ++j) {
             left[j][x] = !joined[j] && place[j] > 0 ? score(ord[place[j] - 1], a) : 0;
@@ -606,27 +663,41 @@ bool places_best(State& st, const int* place, int k, double inv_b, double target
         }
     }
     o_of[0] = 0;
-    for (int mask = 1; mask <= full; ++mask) o_of[mask] = o_of[mask & (mask - 1)] + O[win[countr_zero(unsigned(mask))]];
-    fill(f, f + (full + 1) * k, -HUGE_VAL);
+    for (int mask = 1; mask <= full; ++mask) o_of[mask] = o_of[mask & (mask - 1)] + O[win[countr_zero(unsigned(mask))]], seen[mask] = 0;
+    for (int j = 0; j < k; ++j) {
+        fits[j] = 0;
+        for (int x = 0; x < k; ++x) fits[j] |= (first[x] <= place[j] && place[j] <= final[x]) << x;
+    }
     for (int x = 0; x < k; ++x)
-        if (!need[x] && first[x] <= place[0] && place[0] <= final[x]) f[(1 << x) * k + x] = left[0][x] - pay[x] * base[0], from[(1 << x) * k + x] = -1;
+        if (!need[x] && (fits[0] >> x & 1)) f[(1 << x) * k + x] = left[0][x] - pay[x] * base[0], from[(1 << x) * k + x] = -1, seen[1 << x] = 1 << x;
+    int free = 0;
+    for (int x = 0; x < k; ++x) free |= !need[x] << x;
     for (int mask = 1; mask < full; ++mask) {
-        const int j = popcount(unsigned(mask)), p = place[j];
+        if (!seen[mask]) continue;
+        const int j = popcount(unsigned(mask)), ready = fits[j] & ~mask;
+        int open = ready & free;
+        for (int rest = ready & ~free; rest; rest &= rest - 1)
+            if (!(need[countr_zero(unsigned(rest))] & ~mask)) open |= rest & -rest;
+        if (!open) continue;
         const double o = double(o_of[mask]), shift = gap[j] * (o - double(old_o[j]));
-        for (int last = 0; last < k; ++last) {
-            const double here = f[mask * k + last];
-            if (here == -HUGE_VAL) continue;
-            for (int x = 0; x < k; ++x) {
-                if ((mask >> x & 1) || (need[x] & ~mask) || p < first[x] || p > final[x]) continue;
-                const int to = (mask | 1 << x) * k + x;
-                const double value = here + (joined[j] ? arc[last][x] : right[j - 1][last] + left[j][x]) - pay[x] * (base[j] + o) - shift;
-                if (value > f[to]) f[to] = value, from[to] = static_cast<signed char>(last);
+        const double* here = f + mask * k;
+        for (int rest = open; rest; rest &= rest - 1) {
+            const int x = countr_zero(unsigned(rest));
+            const double charge = pay[x] * (base[j] + o);
+            auto value_of_last = [&](int last) { return here[last] + (joined[j] ? arc_to[x][last] : right[j - 1][last] + left[j][x]) - charge - shift; };
+            int lasts = seen[mask], arg = countr_zero(unsigned(lasts));
+            double top = value_of_last(arg);
+            for (lasts &= lasts - 1; lasts; lasts &= lasts - 1) {
+                const int last = countr_zero(unsigned(lasts));
+                const double value = value_of_last(last);
+                if (value > top) top = value, arg = last;
             }
+            f[(mask | 1 << x) * k + x] = top, from[(mask | 1 << x) * k + x] = static_cast<signed char>(arg), seen[mask | 1 << x] |= 1 << x;
         }
     }
     int last = -1;
     for (int x = 0; x < k; ++x)
-        if (f[full * k + x] > -HUGE_VAL && (last < 0 || f[full * k + x] + right[k - 1][x] > f[full * k + last] + right[k - 1][last])) last = x;
+        if ((seen[full] >> x & 1) && (last < 0 || f[full * k + x] + right[k - 1][x] > f[full * k + last] + right[k - 1][last])) last = x;
     if (last < 0) return false;
     for (int mask = full, j = k - 1; j >= 0; --j) {
         const int prev = from[mask * k + last];
@@ -744,13 +815,11 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
             }
         }
         const uint64_t r = rng.next();
-        const double threshold = temp * log_u[r & 65535];
         const int kind = int((r >> 16) % 100);
         int i, j, k = -1;
         bool sure = false;
-        Delta d;
         if (PAIR_EVERY && int((r >> 30) % PAIR_EVERY) == 0) {
-            if (pair_move(st, rng.next(), inv_b, cur + threshold)) {
+            if (pair_move(st, rng.next(), inv_b, cur + temp * log_u[r & 65535])) {
                 cur = value_of(st.G, st.E, st.C);
                 inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
                 if (cur > best_value) found[0] += cur - best_value, best_value = cur, best = st.ord;
@@ -759,7 +828,7 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
         }
         if (chain_every && int((r >> 48) % chain_every) == 0) {
             const double before = CHAIN_ADAPT ? elapsed() : 0;
-            if (chain_move(st, rng.below(n - 1), cur + threshold, inv_b)) {
+            if (chain_move(st, rng.below(n - 1), cur + temp * log_u[r & 65535], inv_b)) {
                 cur = value_of(st.G, st.E, st.C);
                 inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
                 if (cur > best_value) found[1] += cur - best_value, best_value = cur, best = st.ord;
@@ -799,7 +868,6 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
                 else j = k + 1 < n ? leader(st.ord[k + 1]) : -1;
                 if (j < pb || j >= pa) continue;
             }
-            d = block_change(st, i, j, k);
         } else if ((r >> 44) % 10 < 3) {
             i = rng.below(n);
             const int x = st.ord[i];
@@ -812,7 +880,6 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
             if (j >= i) ++j;
             if (lo[st.ord[j]] > i || hi[st.ord[j]] < i) continue;
             if (i > j) swap(i, j);
-            d = swap_change(st, i, j);
         } else {
             const int len = (r >> 24) % 10 < 7 ? 1 : 2 + int((r >> 28) & 1);
             if (len >= n) continue;
@@ -825,10 +892,12 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
             if (to >= from) ++to;
             if (to > from) i = from, j = from + len - 1, k = to + len - 1;
             else i = to, j = from - 1, k = from + len - 1;
-            d = block_change(st, i, j, k);
             sure = true;
         }
-        if (st.C + d.c > B) continue;
+        const ll c = k < 0 ? swap_cost(st, i, j) : block_cost(st, i, j, k);
+        if (st.C + c > B) continue;
+        const Delta d = k < 0 ? swap_change(st, i, j, c) : block_change(st, i, j, k, c);
+        const double threshold = temp * log_u[r & 65535];
         if (double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b < threshold) continue;
         const double next = value_of(st.G + d.g, st.E + d.e, st.C + d.c);
         if (next - cur < threshold) continue;
@@ -838,7 +907,7 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
             st.refresh(i, j);
         } else {
             if (!sure && !block_valid(st, i, j, k)) continue;
-            rotate(st.ord.begin() + i, st.ord.begin() + j + 1, st.ord.begin() + k + 1);
+            rotate_blocks(st.ord, i, j, k);
             st.refresh(i, k);
         }
         st.G += d.g, st.E += d.e, st.C += d.c;
@@ -865,7 +934,7 @@ void descend(State& st) {
             ll least = 0;
             for (int t = first; t <= last; ++t) {
                 if (t == from) continue;
-                const ll c = (t > from ? block_change(st, from, from, t) : block_change(st, t, from - 1, from)).c;
+                const ll c = t > from ? block_cost(st, from, from, t) : block_cost(st, t, from - 1, from);
                 if (c < least) least = c, to = t;
             }
             if (to == from) continue;
@@ -876,7 +945,7 @@ void descend(State& st) {
         for (int i = 0; i + 1 < n; ++i)
             for (int j = i + 1; j < n && j <= hi[st.ord[i]]; ++j) {
                 if (!swap_valid(st, i, j)) continue;
-                const ll c = swap_change(st, i, j).c;
+                const ll c = swap_cost(st, i, j);
                 if (c >= 0) continue;
                 swap(st.ord[i], st.ord[j]);
                 st.refresh(i, j);
@@ -904,7 +973,7 @@ vector<int> cheapen(const vector<int>& start, double until, double heat) {
         if (first == last) continue;
         int to = first + rng.below(last - first);
         if (to >= from) ++to;
-        scale += fabs(double((to > from ? block_change(st, from, from, to) : block_change(st, to, from - 1, from)).c));
+        scale += fabs(double(to > from ? block_cost(st, from, from, to) : block_cost(st, to, from - 1, from)));
         ++samples;
     }
     scale = max(scale / max(samples, 1), 1.0);
@@ -957,7 +1026,7 @@ vector<int> cheapen(const vector<int>& start, double until, double heat) {
             else i = to, j = from - 1, k = from + len - 1;
             sure = true;
         }
-        const ll c = k < 0 ? swap_change(st, i, j).c : block_change(st, i, j, k).c;
+        const ll c = k < 0 ? swap_cost(st, i, j) : block_cost(st, i, j, k);
         if (c > 0 && double(c) > -temp * log((double(r >> 40) + 0.5) / 16777216.0)) continue;
         if (k < 0) {
             swap(st.ord[i], st.ord[j]);
@@ -1064,11 +1133,11 @@ bool only_precedence() {
 vector<int> two_stages(const vector<int>& start) {
     if (!only_pins()) return anneal(start);
     const vector<int> true_lo = lo, true_hi = hi;
-    const vector<char> true_ok = arc_ok;
     lo.assign(n, 0), hi.assign(n, n - 1);
     build_arc_ok();
     const vector<int> first = anneal(start, elapsed() + STAGE_SHARE / 100.0 * (TIME_LIMIT - elapsed()));
-    lo = true_lo, hi = true_hi, arc_ok = true_ok;
+    lo = true_lo, hi = true_hi;
+    build_arc_ok();
     vector<int> rank(n);
     for (int k = 0; k < n; ++k) rank[first[k]] = k;
     vector<int> back = build_order(rank);
