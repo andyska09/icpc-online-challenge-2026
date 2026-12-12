@@ -64,8 +64,6 @@ These stay mine in both modes:
   merge it into `main`.
 - **I change the instructions:** this file, `CODING_STANDARDS.md` and the README of the
   experiment logs. Suggest a change in the chat.
-- **No probes of the judge.** Do not use time, memory or an old solver to learn about the
-  judge's tests, and do not search the web for them.
 
 The contest is for one person, and its materials are confidential. Send no part of the
 statement, the scorer or our code to a public place.
