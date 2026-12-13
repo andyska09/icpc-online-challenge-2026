@@ -5,6 +5,7 @@
 **Test:** the share of the new move among the moves of one agent, three values, and the longest distance of the move, two values.
 **Runs:** `bash experiments/50_drag_moves/run.sh`
 **Answer:** Yes, a little: the drag to the best place in reach (share 10 %, distance 64) adds +0.025 ± 0.005 points for each instance at 4.3 s on the 465 instances with precedence of `plain`, `judge_like`, dev, holdout and `mirror` (+0.040 ± 0.015, +0.046 ± 0.019, +0.013 ± 0.004, +0.007 ± 0.004, +0.039 ± 0.018), +0.034 ± 0.017 on the 72 of `mirror2` and +0.044 ± 0.033 on its 12 instances uniform-chains-pin10-edge, while a drag to a random place loses up to -0.124 ± 0.023 at 2 s, and at the end of the best solver an instance has 13 single moves past a successor or predecessor that would gain but only 0.01 drags that gain.
+**Judge:** 899.607 on the 25 preliminary tests, 2026-12-13
 
 ## Results
 
