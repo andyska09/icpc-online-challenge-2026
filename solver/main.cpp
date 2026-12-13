@@ -13,7 +13,7 @@
 using namespace std;
 using ll = long long;
 
-double TIME_LIMIT = 4.3, CHEAPEN_ROUND = 0.05, CHEAPEN_FIRST = 0.05, REPAIR_END = 0.7, CHEAPEN_HEAT = 0.1;
+double TIME_LIMIT = 4.30, CHEAPEN_ROUND = 0.05, CHEAPEN_FIRST = 0.05, REPAIR_END = 0.7, CHEAPEN_HEAT = 0.1;
 
 const auto START = chrono::steady_clock::now();
 double elapsed() { return chrono::duration<double>(chrono::steady_clock::now() - START).count(); }
@@ -433,7 +433,7 @@ struct Rng {
     int below(int m) { return int((next() >> 32) * uint64_t(m) >> 32); }
 };
 
-ll MOVES = 0;
+ll MOVES = 0, drags[4] = {};
 
 double HOT = 0.3, COLD = 0.001;
 int LIST_SIZE = 8;
@@ -517,6 +517,119 @@ void build_lists(const State& st) {
         fill(a, true, &next_of[size_t(a) * LIST_SIZE], next_count[a], out_best[a]);
         fill(a, false, &prev_of[size_t(a) * LIST_SIZE], prev_count[a], in_best[a]);
     }
+}
+
+int DRAG_SHARE = 10, DRAG_REACH = 64, DRAG_COUNT = 0, DRAG_BEST = 1;
+bool drag_on = false, all_full = false;
+vector<int> drag_seg;
+vector<char> drag_in;
+
+bool drag_change(const State& st, int i, int j, Delta& d) {
+    const int* ord = st.ord.data();
+    const int x = ord[i], a = min(i, j), b = max(i, j), len = b - a + 1;
+    const bool forward = j > i;
+    char* in = drag_in.data();
+    ll on = 0, pn = 0, od = 0, pd = 0, cf = 0, cb = 0;
+    int count = 0;
+    for (int q = a; q <= b; ++q) {
+        const int y = ord[q];
+        const bool mine = y == x || (forward ? has(reach_set, x, y) : has(reach_set, y, x));
+        in[q - a] = mine;
+        if (mine) cb += O[y] * pn - pin[y] * on, od += O[y], pd += pin[y], ++count;
+        else cf += O[y] * pd - pin[y] * od, on += O[y], pn += pin[y];
+    }
+    int* seg = drag_seg.data();
+    int t = 0;
+    for (int q = a; q <= b; ++q)
+        if (in[q - a] != forward) seg[t++] = ord[q];
+    for (int q = a; q <= b; ++q)
+        if (in[q - a] == forward) seg[t++] = ord[q];
+    ll g = 0, e = 0;
+    auto arc = [&](int u, int v, int sign) { g += sign * S[u * n + v], e += sign * R[u * n + v]; };
+    for (int q = a; q < b; ++q)
+        if (in[q - a] != in[q + 1 - a]) arc(ord[q], ord[q + 1], -1);
+    for (t = 0; t + 1 < len; ++t)
+        if (st.pos[seg[t + 1]] != st.pos[seg[t]] + 1) arc(seg[t], seg[t + 1], 1);
+    if (a > 0) arc(ord[a - 1], ord[a], -1), arc(ord[a - 1], seg[0], 1);
+    if (b + 1 < n) arc(ord[b], ord[b + 1], -1), arc(seg[len - 1], ord[b + 1], 1);
+    d = {g, e, forward ? cf : cb};
+    bool ok = count < len;
+    for (t = 0; ok && !all_full && t < len; ++t) ok = lo[seg[t]] <= a + t && a + t <= hi[seg[t]];
+    return ok;
+}
+
+void drag_apply(State& st, int i, int j, const Delta& d) {
+    const int a = min(i, j), b = max(i, j);
+    copy(drag_seg.begin(), drag_seg.begin() + (b - a + 1), st.ord.begin() + a);
+    st.refresh(a, b);
+    st.G += d.g, st.E += d.e, st.C += d.c;
+}
+
+int drag_target(const State& st, int i, bool forward, int pick) {
+    const int x = st.ord[i];
+    int wall = forward ? n : -1;
+    if (forward)
+        for (int s : succ[x]) wall = min(wall, st.pos[s]);
+    else
+        for (int p : pred[x]) wall = max(wall, st.pos[p]);
+    const int far = forward ? min(n - 1, i + DRAG_REACH) : max(0, i - DRAG_REACH);
+    if (forward ? wall > far : wall < far) return -1;
+    return forward ? wall + int(uint64_t(pick) * uint64_t(far - wall + 1) >> 16) : far + int(uint64_t(pick) * uint64_t(wall - far + 1) >> 16);
+}
+
+int drag_best(const State& st, int i, bool forward, double inv_qg, double inv_b, Delta& best) {
+    const int* ord = st.ord.data();
+    const int x = ord[i];
+    int wall = forward ? n : -1;
+    if (forward)
+        for (int s : succ[x]) wall = min(wall, st.pos[s]);
+    else
+        for (int p : pred[x]) wall = max(wall, st.pos[p]);
+    const int far = forward ? min(n - 1, i + DRAG_REACH) : max(0, i - DRAG_REACH);
+    if (forward ? wall >= far : wall <= far) return -1;
+    const int step = forward ? 1 : -1, outer = i - step >= 0 && i - step < n ? ord[i - step] : -1;
+    auto s_of = [&](int u, int v) { return forward ? SR[u * n + v] : SR[v * n + u]; };
+    ll g_new = 0, e_new = 0, g_old = 0, e_old = 0, c = 0, o_d = O[x], p_d = pin[x];
+    int end_d = x, near_n = -1, far_n = -1, count_n = 0, count_d = 1, room = all_full ? n : forward ? hi[x] - i : i - lo[x], best_j = -1;
+    double best_rank = -1e300;
+    for (int j = i + step; j != far + step; j += step) {
+        const int y = ord[j];
+        const uint32_t was = s_of(ord[j - step], y);
+        g_old += was & 0x1FFFF, e_old += was >> 17;
+        if (forward ? has(reach_set, x, y) : has(reach_set, y, x)) {
+            const uint32_t arc = s_of(end_d, y);
+            g_new += arc & 0x1FFFF, e_new += arc >> 17;
+            end_d = y, ++count_d, o_d += O[y], p_d += pin[y];
+            if (!all_full) room = min(room, (forward ? hi[y] - j : j - lo[y]) + count_n);
+        } else {
+            if (far_n >= 0) {
+                const uint32_t arc = s_of(far_n, y);
+                g_new += arc & 0x1FFFF, e_new += arc >> 17;
+            } else {
+                near_n = y;
+            }
+            far_n = y, ++count_n;
+            c += forward ? O[y] * p_d - pin[y] * o_d : pin[y] * o_d - O[y] * p_d;
+            if (!all_full && (forward ? j - count_d < lo[y] : j + count_d > hi[y])) break;
+        }
+        if (count_n > room) break;
+        if ((forward ? j <= wall : j >= wall) || !count_n || st.C + c > B) continue;
+        const int next = j + step >= 0 && j + step < n ? ord[j + step] : -1;
+        ll g = g_new - g_old, e = e_new - e_old;
+        const uint32_t join = s_of(far_n, x);
+        g += join & 0x1FFFF, e += join >> 17;
+        if (outer >= 0) {
+            const uint32_t a = s_of(outer, near_n), b = s_of(outer, x);
+            g += ll(a & 0x1FFFF) - ll(b & 0x1FFFF), e += ll(a >> 17) - ll(b >> 17);
+        }
+        if (next >= 0) {
+            const uint32_t a = s_of(end_d, next), b = s_of(y, next);
+            g += ll(a & 0x1FFFF) - ll(b & 0x1FFFF), e += ll(a >> 17) - ll(b >> 17);
+        }
+        const double rank = double(g) * inv_qg - 2e-6 * double(e) - double(c) * inv_b;
+        if (rank > best_rank) best_rank = rank, best_j = j, best = {g, e, c};
+    }
+    return best_j;
 }
 
 struct Move {
@@ -787,10 +900,12 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
     int chain_every = CHAIN_EVERY;
     double chain_share = 0.3, found[2] = {0, 0}, chain_seconds = 0, slice_start = begin;
     ll count[2] = {0, 0};
+    bool late = false;
     for (ll& it = MOVES = 0;; ++it) {
         if (!(it & 1023)) {
             const double frac = (elapsed() - begin) / span;
             if (frac >= 1) break;
+            late = frac >= 0.5;
             temp = t_hot * pow(t_cold / t_hot, frac);
             if (frac >= next_lists) {
                 build_lists(st), next_lists += 0.02;
@@ -884,6 +999,29 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
             const int len = (r >> 24) % 10 < 7 ? 1 : 2 + int((r >> 28) & 1);
             if (len >= n) continue;
             const int from = rng.below(n - len + 1);
+            if (len == 1 && drag_on && rng.below(100) < DRAG_SHARE) {
+                const uint64_t q = rng.next();
+                Delta d;
+                const int to = DRAG_BEST ? drag_best(st, from, q & 1, inv_qg, inv_b, d) : drag_target(st, from, q & 1, int(q >> 8 & 65535));
+                if (to >= 0) {
+                    ++drags[0];
+                    bool ok = DRAG_BEST || drag_change(st, from, to, d);
+                    if (st.C + d.c > B) continue;
+                    const double threshold = temp * log_u[r & 65535];
+                    if (double(d.g) * inv_qg - 2e-6 * double(d.e) - double(d.c) * inv_b < threshold) continue;
+                    const double next = value_of(st.G + d.g, st.E + d.e, st.C + d.c);
+                    if (next - cur < threshold) continue;
+                    ++drags[1];
+                    if (DRAG_BEST) ok = drag_change(st, from, to, d);
+                    if (!ok) continue;
+                    drag_apply(st, from, to, d);
+                    ++drags[2], drags[3] += late, ++done[0];
+                    cur = next;
+                    inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
+                    if (cur > best_value) found[0] += cur - best_value, best_value = cur, best = st.ord;
+                    continue;
+                }
+            }
             int first, last;
             run_range(st, from, len, first, last);
             if ((r >> 32) & 1) first = max(first, from - 16), last = min(last, from + 16);
@@ -1155,8 +1293,16 @@ int main(int argc, char** argv) {
     if (argc > 7) PAIR_SIZE = min(atoi(argv[7]), MAX_PLACES / 2);
     if (argc > 8) STAGE_SHARE = atoi(argv[8]);
     if (argc > 9) REACH = atoi(argv[9]);
+    if (argc > 10) DRAG_SHARE = atoi(argv[10]);
+    if (argc > 11) DRAG_REACH = atoi(argv[11]);
+    if (argc > 12) DRAG_COUNT = atoi(argv[12]);
+    if (argc > 13) DRAG_BEST = atoi(argv[13]);
     read_input();
     given_lo = lo, given_hi = hi;
+    all_full = true;
+    for (int a = 0; a < n; ++a) drag_on |= !succ[a].empty(), all_full &= full(a);
+    drag_on &= DRAG_SHARE > 0;
+    drag_seg.resize(n), drag_in.resize(n);
     tighten();
     vector<int> order = build_order();
     reduce_edges();
@@ -1177,4 +1323,5 @@ int main(int argc, char** argv) {
     string out;
     for (int k = 0; k < n; ++k) out += to_string(order[k] + 1) + (k + 1 < n ? ' ' : '\n');
     fwrite(out.data(), 1, out.size(), stdout);
+    if (DRAG_COUNT) fprintf(stderr, "drags %lld %lld %lld %lld moves %lld\n", drags[0], drags[1], drags[2], drags[3], MOVES);
 }
