@@ -317,8 +317,11 @@ struct State {
 
 ll Q_SUM;
 
+double weight = 1;
+bool cost_first = false, slow = false;
+
 double value_of(ll G, ll E, ll C) {
-    return log(max(double(Q_SUM + G), 1e-9)) - 2e-6 * double(E) - double(C) / double(B);
+    return log(max(double(Q_SUM + G), 1e-9)) - 2e-6 * double(E) - weight * double(C) / double(B);
 }
 
 struct Delta {
@@ -489,7 +492,7 @@ void build_lists(const State& st) {
             for (int a = a0; a < min(n, a0 + 8); ++a)
                 for (int b = b0; b < min(n, b0 + 8); ++b) {
                     const int e = a * n + b;
-                    arc_back[b * n + a] = arc_value[e] = double(S[e]) * gain_weight - 2e-6 * double(R[e]) - penalty[e];
+                    arc_back[b * n + a] = arc_value[e] = double(S[e]) * gain_weight - 2e-6 * double(R[e]) - weight * penalty[e];
                 }
     out_best.assign(n, 0), in_best.assign(n, 0);
     next_of.assign(size_t(n) * LIST_SIZE, 0), prev_of.assign(size_t(n) * LIST_SIZE, 0);
@@ -877,7 +880,7 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
     build_lists(st);
     double next_lists = 0.02;
 
-    const double inv_b = 1.0 / double(B);
+    double inv_b = 1.0 / double(B);
     double inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
     double scale = 0;
     int samples = 0;
@@ -897,8 +900,12 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
     double temp = t_hot, cur = value_of(st.G, st.E, st.C), best_value = cur;
     double list_share = LIST_SHARE;
     ll tried[2] = {0, 0}, done[2] = {0, 0};
-    int chain_every = CHAIN_EVERY;
     double chain_share = 0.3, found[2] = {0, 0}, chain_seconds = 0, slice_start = begin;
+    auto save = [&](int type) {
+        const double real = cur + (weight - 1) * (double(st.C) / B);
+        if (real > best_value) found[type] += real - best_value, best_value = real, best = st.ord;
+    };
+    int chain_every = CHAIN_EVERY;
     ll count[2] = {0, 0};
     bool late = false;
     for (ll& it = MOVES = 0;; ++it) {
@@ -906,7 +913,12 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
             const double frac = (elapsed() - begin) / span;
             if (frac >= 1) break;
             late = frac >= 0.5;
-            temp = t_hot * pow(t_cold / t_hot, frac);
+            if (cost_first && (frac < 0.65 || weight != 1)) {
+                weight = 1 + clamp((0.65 - frac) / 0.45, 0.0, 1.0);
+                inv_b = weight / B;
+                cur = value_of(st.G, st.E, st.C);
+            }
+            temp = t_hot * pow(t_cold / t_hot, slow ? 0.40 * frac + 0.60 * pow(frac, 12) : frac);
             if (frac >= next_lists) {
                 build_lists(st), next_lists += 0.02;
                 if (ADAPT) {
@@ -937,7 +949,7 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
             if (pair_move(st, rng.next(), inv_b, cur + temp * log_u[r & 65535])) {
                 cur = value_of(st.G, st.E, st.C);
                 inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
-                if (cur > best_value) found[0] += cur - best_value, best_value = cur, best = st.ord;
+                save(0);
             }
             continue;
         }
@@ -946,7 +958,7 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
             if (chain_move(st, rng.below(n - 1), cur + temp * log_u[r & 65535], inv_b)) {
                 cur = value_of(st.G, st.E, st.C);
                 inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
-                if (cur > best_value) found[1] += cur - best_value, best_value = cur, best = st.ord;
+                save(1);
             }
             if (CHAIN_ADAPT) chain_seconds += elapsed() - before;
             ++count[1];
@@ -1018,7 +1030,7 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
                     ++drags[2], drags[3] += late, ++done[0];
                     cur = next;
                     inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
-                    if (cur > best_value) found[0] += cur - best_value, best_value = cur, best = st.ord;
+                    save(0);
                     continue;
                 }
             }
@@ -1052,8 +1064,9 @@ vector<int> anneal(const vector<int>& start, double until = TIME_LIMIT, double h
         ++done[from_list];
         cur = next;
         inv_qg = 1.0 / max(double(Q_SUM + st.G), 1e-9);
-        if (cur > best_value) found[0] += cur - best_value, best_value = cur, best = st.ord;
+        save(0);
     }
+    weight = 1;
     return best;
 }
 
@@ -1283,6 +1296,83 @@ vector<int> two_stages(const vector<int>& start) {
     return placed_ok(back) && cost_of(back) <= B ? anneal(back, TIME_LIMIT, HOT2) : anneal(start);
 }
 
+bool pinned_chains() {
+    ll length = 0, twice = 0;
+    for (ll o : O) length += o;
+    int fixed = 0, edges = 0;
+    for (int a = 0; a < n; ++a) {
+        if (succ[a].size() > 1 || pred[a].size() > 1) return false;
+        if (!full(a) && given_lo[a] != given_hi[a]) return false;
+        edges += int(succ[a].size());
+        fixed += !full(a);
+        twice += pin[a] * (2 * L0 + length - O[a]) + 2 * O[a] * pout[a];
+    }
+    return fixed && 2 * edges >= n && 5 * twice >= 8 * B;
+}
+
+vector<int> improve(vector<int> order, double until) {
+    if (n < 4) return order;
+    State st;
+    st.build(order);
+    Rng rng;
+    const int w = min(n, 60), steps = 1500 * w;
+    const double inv = 1.0 / B;
+    double best = value_of(st.G, st.E, st.C);
+    double log_u[4096];
+    for (int i = 0; i < 4096; ++i) log_u[i] = log((i + 0.5) / 4096);
+    while (elapsed() < until) {
+        const int low = rng.below(n - w + 1), high = low + w;
+        double cur = best, scale = 0, temp = 0;
+        int count = 0;
+        for (int it = -1024; it < steps; ++it) {
+            if (it >= 0 && !(it & 511)) {
+                if (!count) break;
+                if (elapsed() >= until) return order;
+                temp = 0.085 * scale / count * pow(0.03, double(it) / steps);
+            }
+            const uint64_t r = rng.next();
+            int i, j, k = -1;
+            if ((r >> 32) % 10 < 3) {
+                i = low + rng.below(w);
+                j = low + rng.below(w);
+                if (i > j) swap(i, j);
+                if (i == j || !swap_valid(st, i, j)) continue;
+            } else {
+                const int len = (r >> 16) % 4 ? 1 : 2 + int(r >> 63);
+                const int from = low + rng.below(w + 1 - len);
+                int a, b;
+                run_range(st, from, len, a, b);
+                a = max(a, low), b = min(b, high - len);
+                if (a >= b) continue;
+                int to = a + rng.below(b - a);
+                if (to >= from) ++to;
+                if (to > from) i = from, j = from + len - 1, k = to + len - 1;
+                else i = to, j = from - 1, k = from + len - 1;
+            }
+            const Delta d = k < 0 ? swap_change(st, i, j) : block_change(st, i, j, k);
+            if (st.C + d.c > B) continue;
+            const double bound = double(d.g) / max(1.0, double(Q_SUM + st.G)) - 2e-6 * d.e - inv * d.c;
+            if (it < 0) {
+                scale += fabs(bound);
+                ++count;
+                continue;
+            }
+            const double target = temp * log_u[r & 4095];
+            if (bound < target) continue;
+            double v = value_of(st.G + d.g, st.E + d.e, st.C + d.c);
+            if (v - cur < target) continue;
+            if (k < 0) swap(st.ord[i], st.ord[j]);
+            else rotate_blocks(st.ord, i, j, k);
+            st.refresh(i, k < 0 ? j : k);
+            st.G += d.g, st.E += d.e, st.C += d.c;
+            cur = v;
+            if (v > best) best = v, order = st.ord;
+        }
+        st.build(order);
+    }
+    return order;
+}
+
 int main(int argc, char** argv) {
     if (argc > 1) TIME_LIMIT = atof(argv[1]);
     if (argc > 2) CHAIN_EVERY = atoi(argv[2]);
@@ -1318,7 +1408,12 @@ int main(int argc, char** argv) {
             if (!greedy.empty() && points_of(greedy) > points_of(order)) order = greedy;
         }
         reach_lists = REACH && only_precedence();
+        slow = drag_on || !all_full;
+        cost_first = slow && pinned_chains();
+        const double end = TIME_LIMIT;
+        if (slow) TIME_LIMIT -= 0.07 * max(0.0, end - elapsed());
         order = STAGE_SHARE ? two_stages(order) : anneal(order);
+        if (slow) order = improve(move(order), end);
     }
     string out;
     for (int k = 0; k < n; ++k) out += to_string(order[k] + 1) + (k + 1 < n ? ' ' : '\n');
