@@ -69,5 +69,17 @@ an experiment or a solver.
 | Barták, "Constraint Programming", lecture slides in English, Charles University, 2013-2020 | `papers/bartak_csp_course/`, 11 lectures and one extra, from [the course page](https://ktiml.mff.cuni.cz/~bartak/podminky/). Read in full: lectures 2, 3, 7, 8, 9. Read in part: 6, 10, 11. Titles only: 1, 4, 5 and the extra | Discrepancy search (LDS, ILDS, DDS), local search with constraint weights, edge finding and not-first/not-last, look-ahead. The claims on Harvey & Ginsberg 1995, Korf 1996 and Walsh 1997 come through lecture 9. §5-6 of [constraint_search.md](notes/constraint_search.md) |
 | Hildenbrandt, Reinelt & Heismann, about 2013, "Integer programming models for the target visitation problem" | `papers/hildenbrandt2013_tvp_ip_models.pdf`, from [the Heidelberg group](https://comopt.ifi.uni-heidelberg.de/publications/PDFs/HRH2013.pdf). Read in full (4 pages) | The TVP, an ATSP plus a linear ordering term: the nearest problem to our mix of terms. The claims on Grundel & Jeffcoat 2004 and Arulselvan, Commander & Pardalos 2007 come through it |
 
+## Search after v63
+
+| Source | What we used |
+|:--|:--|
+| [Escudero 1988, An inexact algorithm for the sequential ordering problem](https://www.sciencedirect.com/science/article/pii/0377221788903335) | Abstract. Assignment, patches guided by reduced costs and local search. |
+| [Focacci, Lodi and Milano 1999, Cost-Based Domain Filtering](https://www.dcs.gla.ac.uk/~pat/cpM/jchoco/knapsack/papers/focacci99.pdf) | Sections 3 and 4. Incremental assignment and dual prices as search guidance. |
+| [Pralet 2023, Iterated Maximum Large Neighborhood Search](https://www.sciencedirect.com/science/article/pii/S0305054822003082) | Abstract and previews. Limit insertion width during removal and repair by dynamic programming. |
+| [Gillard and Schaus 2022, Large Neighborhood Search with Decision Diagrams](https://www.ijcai.org/proceedings/2022/659) | Abstract. Restrict a decision diagram around an incumbent. |
+| [Thompson and Psaraftis 1993, Cyclic Transfer Algorithm for Multivehicle Routing and Scheduling Problems](https://doi.org/10.1287/opre.41.5.935) | Abstract. Separate membership from routing and exchange members across routes. |
+| [Merlevede and Troein 2020, Perfect Edge-Transmitting Recombination of Permutations](https://arxiv.org/pdf/2005.01113) | Pages 3–6. Test the set of children made of parent edges. |
+| [Chen and Smith 1999, Improving Genetic Algorithms by Search Space Reductions](https://gpbib.cs.ucl.ac.uk/gecco1999/GA-829.pdf) | Section 2. Keep shared precedence by taking the next unused job of either parent. |
+
 A research agent read the first three sources on 2026-12-11 through a tool that summarizes
 each page. So the words in their rows are not the organizers' words.
