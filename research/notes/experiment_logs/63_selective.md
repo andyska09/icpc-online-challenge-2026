@@ -5,6 +5,7 @@
 **Test:** Use slow cooling and 0.30 s of local search under constraints. Double the early cost weight on pinned chains when the mean cost of a random order reaches 80% of the budget.
 **Runs:** `bash experiments/63_selective/run.sh`
 **Answer:** Version 63 gained 0.168 points per case over version 50 on `mirror2` and 0.011 on dev. All 280 orders were valid. It passed the standard check and matched all 48 unconstrained orders at fixed work.
+**Judge:** 900.877 on the 25 preliminary tests, 2026-12-18. Version 63 beat version 50 by 1.270 points overall but lost 0.495 across tests 10, 17 and 23.
 
 ## Results
 
