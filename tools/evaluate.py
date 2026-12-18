@@ -47,6 +47,18 @@ def build(source, binary, compiler=RELEASE):
     return done.returncode == 0, warnings
 
 
+def build_solvers(out, **solvers):
+    out.mkdir(parents=True, exist_ok=True)
+    BIN.mkdir(parents=True, exist_ok=True)
+    with lock():
+        sources = {out / name: Path("experiments") / folder / "main.cpp" for name, folder in solvers.items()}
+        sources[BIN / "local_scorer"] = Path("local_scorer.cpp")
+        for binary, source in sources.items():
+            ok, errors = build(source, binary)
+            if not ok or any("warning:" in line for line in errors):
+                sys.exit("\n".join(errors))
+
+
 def score(solver, solver_args, instance, output):
     start = time.perf_counter()
     with open(instance) as stdin, open(output, "w") as stdout:
@@ -71,6 +83,16 @@ def run_all(jobs, workers=8):
                 subprocess.run([solver, "0.05"], stdin=sample, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with ThreadPoolExecutor(workers) as pool:
             return list(pool.map(lambda job: score(*job), jobs))
+
+
+def paired_scores(files, solvers, out):
+    count = len(solvers)
+    pairs = [(file, solvers[(i + j) % count]) for i, file in enumerate(files) for j in range(count)]
+    jobs = [(solver, [], file, out / f"{file.stem}-{solver.name}.out") for file, solver in pairs]
+    rows = run_all(jobs)
+    assert all(r["clean"] and r["valid"] == "yes" for r in rows)
+    print("Longest run", max(r["seconds"] for r in rows))
+    return {pair: float(r["points"]) for pair, r in zip(pairs, rows)}
 
 
 def main():
