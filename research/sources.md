@@ -76,6 +76,7 @@ an experiment or a solver.
 | [Escudero 1988, An inexact algorithm for the sequential ordering problem](https://www.sciencedirect.com/science/article/pii/0377221788903335) | Abstract. Assignment, patches guided by reduced costs and local search. |
 | [Focacci, Lodi and Milano 1999, Cost-Based Domain Filtering](https://www.dcs.gla.ac.uk/~pat/cpM/jchoco/knapsack/papers/focacci99.pdf) | Sections 3 and 4. Incremental assignment and dual prices as search guidance. |
 | [Pralet 2023, Iterated Maximum Large Neighborhood Search](https://www.sciencedirect.com/science/article/pii/S0305054822003082) | Abstract and previews. Limit insertion width during removal and repair by dynamic programming. |
+| [Pralet 2023, Recherche à voisinage large pour les problèmes de voyageurs de commerce statiques ou dynamiques avec fenêtres temporelles](https://roadef2023.sciencesconf.org/434765/document) | ROADEF, §2 and Fig. 1. The precedence graph, the width cap and repair at fixed width. |
 | [Gillard and Schaus 2022, Large Neighborhood Search with Decision Diagrams](https://www.ijcai.org/proceedings/2022/659) | Abstract. Restrict a decision diagram around an incumbent. |
 | [Thompson and Psaraftis 1993, Cyclic Transfer Algorithm for Multivehicle Routing and Scheduling Problems](https://doi.org/10.1287/opre.41.5.935) | Abstract. Separate membership from routing and exchange members across routes. |
 | [Merlevede and Troein 2020, Perfect Edge-Transmitting Recombination of Permutations](https://arxiv.org/pdf/2005.01113) | Pages 3–6. Test the set of children made of parent edges. |

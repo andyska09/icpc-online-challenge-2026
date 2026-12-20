@@ -5,8 +5,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-sys.path.insert(0, "experiments/66_assignment")
-from run import cases, evaluate, score
+sys.path.insert(0, "tools")
+import evaluate
+from reconstruction import cases, score
 
 src = Path("scratch/66_assignment")
 out = Path("scratch/67_prefix_union")
