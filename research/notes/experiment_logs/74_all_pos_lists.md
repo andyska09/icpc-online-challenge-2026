@@ -5,6 +5,7 @@
 **Test:** Pure SA with raw position-aware lists on all cases, pure SA with hybrid position-aware lists (`min` on `cost_first`, `raw` elsewhere), and pinned-only (`pins > 0`) late Bucket VLSN at 85% and 80% Stage 1 share.
 **Runs:** `uv run experiments/74_all_pos_lists/run.py`
 **Answer:** [All-cases position-aware lists](../all_pos_lists.md) `sa_all_hyb` gained +0.91533%, `vlsn85_raw` gained +0.97774% (19/48 wins vs 30 s), and `vlsn80_hyb` gained +1.00971% (39/48 wins vs 4.3 s, 15/48 vs 30 s, all 13 families positive, max 4.332 s), with all 240 outputs valid.
+**Judge:** 901.383 on the [25 preliminary tests](../../../experiments/18_judge_match/judge_74.txt), 2026-12-20. Commit `19bd1ed` beat v63 by 0.506 points on the scoreboard. Before rounding, tests 10, 17 and 23 gave 0.469 of the 0.504 extra points.
 
 ## Results
 
