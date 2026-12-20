@@ -81,6 +81,10 @@ an experiment or a solver.
 | [Thompson and Psaraftis 1993, Cyclic Transfer Algorithm for Multivehicle Routing and Scheduling Problems](https://doi.org/10.1287/opre.41.5.935) | Abstract. Separate membership from routing and exchange members across routes. |
 | [Merlevede and Troein 2020, Perfect Edge-Transmitting Recombination of Permutations](https://arxiv.org/pdf/2005.01113) | Pages 3–6. Test the set of children made of parent edges. |
 | [Chen and Smith 1999, Improving Genetic Algorithms by Search Space Reductions](https://gpbib.cs.ucl.ac.uk/gecco1999/GA-829.pdf) | Section 2. Keep shared precedence by taking the next unused job of either parent. |
+| Sarvanov and Doroshko 1981 / Gutin 1999, Exponential neighborhood local search for the TSP | Cited through Ahuja et al. 2002 and Deineko and Woeginger 2000. Halving and independent-set assignment neighborhoods solved by $O(m^3)$ matching. |
+| Deineko and Woeginger 2000, A study of exponential neighborhoods for the Traveling Salesman Problem, Math. Prog. 87:519-542 | Cited via research report. Polynomial matching neighborhoods for TSP vs NP-completeness for general QAP. |
+| Ahuja, Ergun, Orlin and Punnen 2002, A survey of very large-scale neighborhood search techniques, Discrete Appl. Math. 123:75-102 | Cited via research report. Cyclic-exchange improvement graphs and subset-disjoint negative-cycle search. |
+| Vogelstein et al. 2015, Fast Approximate Quadratic Programming for Graph Matching, PLOS ONE 10(4):e0121002 | Cited via research report. Frank-Wolfe on the Birkhoff polytope using linear assignment as the oracle (FAQ). |
 
 A research agent read the first three sources on 2026-12-11 through a tool that summarizes
 each page. So the words in their rows are not the organizers' words.
