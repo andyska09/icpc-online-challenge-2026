@@ -85,6 +85,8 @@ an experiment or a solver.
 | Deineko and Woeginger 2000, A study of exponential neighborhoods for the Traveling Salesman Problem, Math. Prog. 87:519-542 | Cited via research report. Polynomial matching neighborhoods for TSP vs NP-completeness for general QAP. |
 | Ahuja, Ergun, Orlin and Punnen 2002, A survey of very large-scale neighborhood search techniques, Discrete Appl. Math. 123:75-102 | Cited via research report. Cyclic-exchange improvement graphs and subset-disjoint negative-cycle search. |
 | Vogelstein et al. 2015, Fast Approximate Quadratic Programming for Graph Matching, PLOS ONE 10(4):e0121002 | Cited via research report. Frank-Wolfe on the Birkhoff polytope using linear assignment as the oracle (FAQ). |
+| Ahuja, Orlin and Sharma 2000/2003, Composite very large-scale neighborhood search algorithms for the capacitated minimum spanning tree problem, Oper. Res. 51:835-847 | Cited via research report. Improvement graphs and subset-disjoint negative-cycle search used in Experiment 71. |
+| Ahuja, Jha, Orlin and Sharma 2007, Very large-scale neighborhood search algorithm for the quadratic assignment problem, INFORMS J. Comput. 19:646-657 | Cited via research report. Cyclic-exchange VLSN for quadratic assignment objectives used in Experiment 71. |
 
 A research agent read the first three sources on 2026-12-11 through a tool that summarizes
 each page. So the words in their rows are not the organizers' words.
