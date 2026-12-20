@@ -84,6 +84,8 @@ Everything stays under the repo root.
   we use. Add a row for each new source.
 - `research/notes/`: the task description, the experiment logs, and one file for each
   study that does not fit a log.
+- `handoff.md` (gitignored): the state of the work for the next session. The `handoff`
+  skill writes here.
 
 ## Code and tests
 

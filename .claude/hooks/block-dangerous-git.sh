@@ -16,6 +16,7 @@ DANGEROUS_PATTERNS=(
   "git restore \."
   "push --force"
   "reset --hard"
+  "${GIT}push( |$)"
   "${GIT}merge( |$)"
   "${GIT}rebase( |$)"
 )

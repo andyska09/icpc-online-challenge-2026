@@ -2,7 +2,7 @@
 
 One file for each experiment: `<NN>_<name>.md`, a number and some words, for example
 `02_time_limit.md`. An experiment is one question and the runs that answer it. You pick
-the question, and you run the experiment without the user's approval. YOU MUST KEEP THEM MINIMAL AS POSSIBLE. Do not add information that is already elsewhere or unimportant facts.
+the question, and you run the experiment without the user's approval. YOU MUST KEEP EACH LOG AS SHORT AS POSSIBLE. Do not add information that is already elsewhere or unimportant facts.
 
 Write every file in the
 [simple-english](../../../.claude/output-styles/simple-english.md) output style.
