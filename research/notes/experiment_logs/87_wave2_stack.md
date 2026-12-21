@@ -57,3 +57,20 @@ The mirror2 regression occurred on the 98 inactive cases because `sym_best_mv` w
 Under `_WIN32`, `main.cpp` includes `<windows.h>` with `WIN32_LEAN_AND_MEAN` and `NOMINMAX` before `using namespace std;`, undefines `far`, `near`, and `small`, uses `GetProcessTimes` kernel plus user CPU time with `TIME_LIMIT=4.55`, and returns `1e9` if wall time reaches `7.5 s`.
 
 `tools/check_solver.py experiments/87_wave2_stack/main.cpp` returned `PASS` (58785 bytes, 0 warnings, 0 comments, no `__builtin_`, walk/arcs/chains/exchange PASS, small 1000/1000 exact, dev 180/180 valid, sanitizers 130/130 clean and valid). `g++-14 -std=c++20 -O2 -Wall -Wextra -Dfar= -Dnear= -Dsmall= -fsyntax-only` returned 0 warnings.
+
+## Judge Result
+
+Saved verbatim in `experiments/18_judge_match/judge_87.txt`. `v87` scored **903.426** on the judge:
+- vs `v86` (**902.118**): **+1.308 official** (+1.305 sum of printed test scores, **+0.1447%**, **17 wins / 7 losses / 1 tie**, mean **+0.0522 ± 0.0215** points per test, `t = +2.43`). Every family improved.
+- vs `v74` (**901.383**): **+2.043** (**+0.2267%**, **16 wins / 7 losses / 2 ties**, mean **+0.0817 ± 0.0326** points per test, `t = +2.51`).
+- CPU time averaged **4516.5 ms** (min **4453 ms** on test 24, max **4593 ms** on test 18, **407 ms** headroom below the 5000 ms limit).
+
+| Family | Tests | Wins vs v86 | Sum vs v86 | Mean ± SE vs v86 | Sum vs v74 | Key tests |
+|:--|--:|--:|--:|--:|--:|:--|
+| F1 | 2 | 2/2 | +0.3881 (+0.543%) | +0.1940 ± 0.0595 | +0.4504 (+0.630%) | T10 +0.1346 (+0.5921 vs v74), T23 +0.2535 (−0.1417 vs v74) |
+| F2 | 2 | 1/2 | +0.0906 (+0.116%) | +0.0453 ± 0.2341 | +0.0887 (+0.113%) | T06 +0.2794, T19 −0.1888 |
+| F3 | 8 | 6/8 | +0.5195 (+0.152%) | +0.0649 ± 0.0351 | +1.1083 (+0.325%) | T11 +0.2234, T24 +0.1263, T04 +0.4282 vs v74 |
+| F4 | 6 | 3/6 | +0.0990 (+0.052%) | +0.0165 ± 0.0219 | −0.0197 (−0.010%) | T22 +0.0892, T16 +0.0745, T03 −0.1232 vs v74 |
+| F5 | 4 | 3/4 | +0.1262 (+0.110%) | +0.0316 ± 0.0393 | +0.2070 (+0.181%) | T05 +0.0975, T25 +0.0646, T12 −0.0818 |
+| F6 | 3 | 2/3 | +0.0817 (+0.077%) | +0.0272 ± 0.0283 | +0.2088 (+0.197%) | T21 +0.0831, T08 +0.0074 |
+
