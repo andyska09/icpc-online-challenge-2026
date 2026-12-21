@@ -21,6 +21,7 @@ inline int ctz(u64 x){return countr_zero(x);}
 inline int clz(u64 x){return countl_zero(x);}
 inline int popc(unsigned x){return popcount(x);}
 
+bool weak_links=false;
 double TIME_LIMIT=4.30;
 constexpr double CR=0.05,CF=0.05,RE=0.7,CH=0.1,HOT=0.3,COLD=0.001,CW=1.0,HOT2=0.03,HOTP=0.015;
 constexpr int LSH=50,CE=300,CD=12,DS=10,DR=64,SS=50,MP=8,PE=1000,PS=4;
@@ -446,6 +447,17 @@ void build_lists_pos(const State& s,bool um){
    ab[b*n+a]=av[e]=double(sv(e))*gw-2e-6*double(rv(e))-pn;
   }
  }
+ if(weak_links){
+  vd left(n),right(n);
+  for(int j=0;j+1<n;++j){
+   int a=s.ord[j],b=s.ord[j+1];
+   right[a]=left[b]=av[a*n+b];
+  }
+  for(int a=0;a<n;++a)for(int b=0;b<n;++b){
+   av[a*n+b]-=0.52*left[b];
+   ab[b*n+a]-=0.52*right[a];
+  }
+ }
  outb.assign(n,0),inb.assign(n,0),nof.assign(size_t(n)*LS,0),pof.assign(size_t(n)*LS,0);
  ncnt.assign(n,0),pcnt.assign(n,0),slo.resize(n),shi.resize(n);
  vi idx(n);const double* w=nullptr;
@@ -492,14 +504,14 @@ int drag_best(const State& s,int i,bool fw,double iq,double ib,Delta& best){
  const int* o=s.ord.data();int x=o[i],wl=fw?n:-1;
  if(fw)for(int u:succ[x])wl=min(wl,s.pos[u]);
  else for(int u:pred[x])wl=max(wl,s.pos[u]);
- int far=fw?min(n-1,i+DR):max(0,i-DR);
- if(fw?wl>=far:wl<=far)return -1;
+ int lim=fw?min(n-1,i+DR):max(0,i-DR);
+ if(fw?wl>=lim:wl<=lim)return -1;
  int stp=fw?1:-1,ou=i-stp>=0&&i-stp<n?o[i-stp]:-1;
  auto sof=[&](int u,int v){return fw?SR[u*n+v]:SR[v*n+u];};
  ll gn=0,en=0,go=0,eo=0,c=0,od=O[x],pd=pin[x];
  int ed=x,nn=-1,fn=-1,cn=0,cd=1,rm=all_full?n:fw?hi[x]-i:i-lo[x],bj=-1;
  double br=NINF;
- for(int j=i+stp;j!=far+stp;j+=stp){
+ for(int j=i+stp;j!=lim+stp;j+=stp){
   int y=o[j];uint32_t ws=sof(o[j-stp],y);go+=ws&0x1FFFF,eo+=ws>>17;
   if(fw?has(rset,x,y):has(rset,y,x)){
    uint32_t a=sof(ed,y);gn+=a&0x1FFFF,en+=a>>17;
@@ -974,6 +986,18 @@ vi anneal(const vi& start,double until,double hot,bool ucf,bool usl){
  sc=max(sc/max(sm,1),1e-12);
  double th=hot*sc,tc=COLD*sc,tmp=th,cur=val_of(s.G,s.E,s.C),bv=cur,lsh=LSH,csh=0.3,fnd[2]={0,0},cs=0,sl=bg;
  ll tr[2]={0,0},dn[2]={0,0},ct[2]={0,0};int cev=CE;
+ auto link_score=[&](int t){
+  if(t<0||t+1>=n)return 0.0;
+  int e=s.ord[t]*n+s.ord[t+1];
+  return double(sv(e))*iq-2e-6*rv(e);
+ };
+ auto weak=[&](int a){
+  if(weak_links)for(int j=0;j<3;++j){
+   int b=rng.below(n-1);
+   if(link_score(a)>link_score(b))a=b;
+  }
+  return a;
+ };
  auto save=[&](int tp){double rl=cur+(weight-1)*(double(s.C)/B);if(rl>bv)fnd[tp]+=rl-bv,bv=rl,best=s.ord;};
  for(ll it=0;;++it){
   if(!(it&1023)){
@@ -1000,12 +1024,34 @@ vi anneal(const vi& start,double until,double hot,bool ucf,bool usl){
   }
   if(cev&&int((r>>48)%cev)==0){
    double bf=elapsed();
-   if(chain_mv(s,rng.below(n-1),cur+tmp*lu[r&65535],ib))cur=val_of(s.G,s.E,s.C),iq=1.0/max(double(Q_SUM+s.G),1e-9),save(1);
+   if(chain_mv(s,weak(rng.below(n-1)),cur+tmp*lu[r&65535],ib))cur=val_of(s.G,s.E,s.C),iq=1.0/max(double(Q_SUM+s.G),1e-9),save(1);
    cs+=elapsed()-bf,++ct[1];continue;
   }
-  ++ct[0];bool fl=kd<lsh;++tr[fl];
-  if(fl){
-   int a=rng.below(n);if(!ncnt[a])continue;
+  ++ct[0];bool fragment=weak_links&&((r>>44)&7)==0;
+  bool fl=!fragment&&kd<lsh;++tr[fl];
+  if(fragment){
+   int a=weak(rng.below(n-1));
+   int b=weak(rng.below(n-1));
+   if(a>b)swap(a,b);
+   if(a==b)continue;
+   int t=(r>>28)&1?a:b;
+   int lo0=max(-1,t-60),hi0=min(n-1,t+60);
+   int d=lo0+rng.below(hi0-lo0+1);
+   if((r>>32)&1){
+    for(int q=0;q<3;++q){
+     int x=lo0+rng.below(hi0-lo0+1);
+     if(link_score(x)<link_score(d))d=x;
+    }
+   }else{
+    int x=s.ord[t];
+    if(!ncnt[x])continue;
+    d=s.pos[nof[size_t(x)*LS+rng.below(ncnt[x])]]-1;
+   }
+   if(a==d||b==d)continue;
+   if(d<a)i=d+1,j=a,k=b;else if(d<b)i=a+1,j=d,k=b;else i=a+1,j=b,k=d;
+   if(!bk_bits(s,i,j,k))continue;
+  }else if(fl){
+   int a=weak_links&&((r>>22)&1)?s.ord[weak(rng.below(n-1))]:rng.below(n);if(!ncnt[a])continue;
    int b=nof[size_t(a)*LS+int(((r>>24)&255)*ncnt[a]>>8)],pa=s.pos[a],pb=s.pos[b];
    if(pb==pa+1)continue;
    int L=1+int((r>>32)%3),pk=int((r>>40)&255);la=a,lb=b,lln=L;
@@ -1267,6 +1313,18 @@ int main(int argc,char** argv){
   vi gr=greedy_ord(1.0/max(double(Q_SUM+st.G),1.0));
   if(!gr.empty()&&pts_of(gr)>pts_of(ord))ord=gr;
   rlist=only_prec(),slow=drag_on||!all_full,cf=slow&&pinned_chains();
+  if(n>=8&&drag_on&&!all_full&&!cf){
+   ll risk=0,ln=0,tw=0,tk=L0,cmin=0;bool ch=true;vi sm(n);
+   for(int e=0;e<n*n;++e)risk+=rv(e);
+   for(int a=0;a<n;++a){
+    ch&=succ[a].size()<=1&&pred[a].size()<=1;
+    ln+=O[a],sm[a]=a;
+   }
+   for(int a=0;a<n;++a)tw+=pin[a]*(2*L0+ln-O[a])+2*O[a]*pout[a];
+   stable_sort(sm.begin(),sm.end(),smith);
+   for(int a:sm)cmin+=pin[a]*tk+pout[a]*O[a],tk+=O[a];
+   weak_links=!ch&&risk<800LL*n*(n-1)&&(0.5*double(tw)-double(cmin))<0.50*double(B);
+  }
   Vlsn bv;double end=TIME_LIMIT;
   if(slow)TIME_LIMIT-=0.07*max(0.0,end-elapsed());
   ord=two_stages(ord,bv);
