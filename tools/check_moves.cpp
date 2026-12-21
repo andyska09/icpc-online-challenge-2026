@@ -7,6 +7,26 @@
 
 #include <cstring>
 
+#ifdef PACKED_SOLVER
+int& LIST_SIZE = LS;
+vi &next_of = nof, &prev_of = pof, &next_count = ncnt, &prev_count = pcnt;
+bool swap_valid(const State& st, int i, int j) { return sw_ok(st, i, j); }
+bool block_valid(const State& st, int i, int j, int k) { return bk_ok(st, i, j, k); }
+Delta swap_change(const State& st, int i, int j) { return sw_d(st, i, j); }
+Delta block_change(const State& st, int i, int j, int k) { return bk_d(st, i, j, k); }
+void build_lists(const State& st) { build_lists_pos(st, false); }
+double value_of(ll g, ll e, ll c) { return val_of(g, e, c); }
+bool best_move_at(const State& st, int t, double ib, const vector<pair<int, int>>& keep, Move& m) {
+    return best_mv(st, t, ib, keep, m);
+}
+bool chain_move(State& st, int t, double target, double ib) { return chain_mv(st, t, target, ib); }
+void apply_block(State& st, int i, int j, int k, Delta d, int sign) {
+    rotb(st.ord, i, j, k);
+    st.refresh(i, k);
+    st.G += sign * d.g, st.E += sign * d.e, st.C += sign * d.c;
+}
+#endif
+
 vector<int> orig_lo, orig_hi;
 vector<pair<int, int>> edges;
 
@@ -14,12 +34,22 @@ vector<int> load(const char* path) {
     if (!freopen(path, "r", stdin)) fprintf(stderr, "cannot open %s\n", path), exit(2);
     read_input();
     orig_lo = lo, orig_hi = hi;
+#ifdef PACKED_SOLVER
+    glo = lo, ghi = hi;
+    dseg.resize(n), din.resize(n);
+    all_full = true, drag_on = false;
+    for (int a = 0; a < n; ++a) all_full &= is_full(a), drag_on |= !succ[a].empty();
+#endif
     edges.clear();
     for (int u = 0; u < n; ++u)
         for (int v : succ[u]) edges.push_back({u, v});
     tighten();
     vector<int> order = build_order();
+#ifdef PACKED_SOLVER
+    if (cost_of(order) > B) order = repair(order, elapsed() + 0.05);
+#else
     if (cost_of(order) > B) order = repair(order);
+#endif
     reduce_edges();
     Q_SUM = 0;
     for (ll q : Q) Q_SUM += q;
@@ -46,14 +76,27 @@ Delta full(const vector<int>& order) {
         const int a = order[k];
         f.c += pin[a] * tokens + pout[a] * O[a];
         tokens += O[a];
+#ifdef PACKED_SOLVER
+        if (k + 1 < n) {
+            uint32_t arc = SR[a * n + order[k + 1]];
+            f.g += arc % 131072, f.e += arc / 131072;
+        }
+#else
         if (k + 1 < n) f.g += S[a * n + order[k + 1]], f.e += R[a * n + order[k + 1]];
+#endif
     }
     return f;
 }
 
 bool same(const State& a, const State& b) {
+#ifdef PACKED_SOLVER
+    bool ok = a.ord == b.ord && a.pos == b.pos && a.po == b.po && a.pp == b.pp && a.G == b.G && a.E == b.E && a.C == b.C;
+    for (int s = 0; s < MAX_RUN; ++s)
+        ok = ok && a.slo[s] == b.slo[s] && a.shi[s] == b.shi[s] && a.alo[s] == b.alo[s] && a.ahi[s] == b.ahi[s];
+#else
     bool ok = a.ord == b.ord && a.pos == b.pos && a.pre_o == b.pre_o && a.pre_p == b.pre_p && a.G == b.G && a.E == b.E && a.C == b.C;
     for (int s = 0; s < MAX_RUN; ++s) ok = ok && a.stuck_lo[s] == b.stuck_lo[s] && a.stuck_hi[s] == b.stuck_hi[s];
+#endif
     return ok;
 }
 
@@ -219,7 +262,11 @@ int check_walk(ll steps, unsigned seed, int files, char** paths) {
         walk(st, steps, g, max<ll>(1, steps / ranges), c, paths[f]);
         TIME_LIMIT = elapsed() + 0.05;
         const bool fits = cost_of(order) <= B;
+#ifdef PACKED_SOLVER
+        order = anneal(order, TIME_LIMIT, HOT, false, drag_on || !all_full);
+#else
         order = anneal(order);
+#endif
         if (!valid(order) || (fits && cost_of(order) > B)) ++c.bad_anneal, fprintf(stderr, "anneal order not valid: %s\n", paths[f]);
         st.build(order);
         walk(st, steps / 3, g, max<ll>(1, steps / 3 / ranges), c, paths[f]);
@@ -447,8 +494,37 @@ int check_cross(ll moves, unsigned seed, int count, char** paths) {
 }
 #endif
 
+#ifdef CHECK_EXCHANGE
+int check_exchange(int count, char** paths) {
+    mt19937 rng(20261221);
+    int applied = 0;
+    for (int f = 0; f < count; ++f) {
+        State st;
+        st.build(load(paths[f]));
+        if (n < 8 || st.C > B) continue;
+        for (int t = 0; t < 3000; ++t) {
+            int len = 1 + t % 3;
+            int i = rng() % (n - len + 1), j = rng() % (n - len + 1);
+            if (i > j) swap(i, j);
+            double iq = 1.0 / max(1.0, double(Q_SUM + st.G));
+            if (!exchange_blocks(st, i, j, len, iq, 1.0 / B, NINF)) continue;
+            ++applied;
+            if (!valid(st.ord) || st.C > B || !same(st, fresh(st.ord))) {
+                fprintf(stderr, "%s: wrong exchange at %d %d length %d\n", paths[f], i, j, len);
+                return 1;
+            }
+        }
+    }
+    printf("exchanges checked: %d\n%s\n", applied, applied ? "PASS" : "FAIL");
+    return applied == 0;
+}
+#endif
+
 int main(int argc, char** argv) {
     const string mode = argc > 1 ? argv[1] : "";
+#ifdef CHECK_EXCHANGE
+    if (mode == "exchange" && argc > 2) return check_exchange(argc - 2, argv + 2);
+#endif
 #ifdef CROSS_MOVE
     if (mode == "cross" && argc > 4) return check_cross(atoll(argv[2]), unsigned(atoi(argv[3])), argc - 4, argv + 4);
 #endif

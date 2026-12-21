@@ -1,0 +1,141 @@
+--- v74.cpp
++++ main.cpp
+@@ -66 +66 @@
+-bool cf=false,slow=false,drag_on=false,all_full=false,rlist=false;
++bool cf=false,slow=false,drag_on=false,all_full=false,rlist=false,cj_on=false;
+@@ -68 +68 @@
+-vi nof,pof,ncnt,pcnt,slo,shi,dseg;
++vi nof,pof,ncnt,pcnt,slo,shi,dseg,cj_in,cj_side,cj_seg,cj_best;
+@@ -345,0 +346,110 @@
++ return true;
++}
++
++inline bool seg_has_pin(const State& s,int l,int r){
++ if(l>r)return false;
++ int wl=l>>6,wr=r>>6;
++ for(int w=wl;w<=wr;++w){
++  u64 m=~0ULL;
++  if(w==wl)m&=~0ULL<<(l&63);
++  if(w==wr)m&=~0ULL>>(63-(r&63));
++  if(s.slo[0][w]&s.shi[0][w]&m)return true;
++ }
++ return false;
++}
++
++bool closure_join(State& s,int a,int b,double iq,double ib,double thr,double cur,double& no,int max_span){
++ if(!arc_ok[a*n+b])return false;
++ int pa=s.pos[a],pb=s.pos[b],L=min(pa,pb),R=max(pa,pb),len=R-L+1;
++ if(len<=2||len>max_span+1||seg_has_pin(s,L,R))return false;
++ const int* o=s.ord.data();
++ const int* pos=s.pos.data();
++ int* tag=cj_in.data();
++ fill(tag,tag+len,0);
++ tag[len-1]=1,tag[0]=2;
++ int cntA=0,cntD=0;
++ for(int t=R-1;t>L;--t){
++  int z=o[t];
++  for(int u:succ[z]){
++   int pu=pos[u];
++   if(pu<=R&&tag[pu-L]==1){tag[t-L]=1,++cntA;break;}
++  }
++ }
++ for(int t=L+1;t<R;++t){
++  int z=o[t];
++  for(int p:pred[z]){
++   int pp=pos[p];
++   if(pp>=L&&tag[pp-L]==2){
++    if(tag[t-L]==1)return false;
++    tag[t-L]=2,++cntD;break;
++   }
++  }
++ }
++ if(!all_full&&(L+cntA>hi[a]||R-1-cntD<lo[a]||L+cntA+1>hi[b]||R-cntD<lo[b]))return false;
++ bool have_old=false;ll old_c=0,old_g=0,old_e=0;
++ int* sd=cj_side.data();
++ int* sg=cj_seg.data();
++ int* bs=cj_best.data();
++ int nfree=len-2-cntA-cntD,mid=(len-1)/2,max_sp=nfree==0?1:4;
++ ll oab=O[a]+O[b],pab=pin[a]+pin[b];
++ bool found=false;double brk=NINF,bnv=NINF;Delta bd={0,0,0};
++ for(int sp=0;sp<max_sp;++sp){
++  if(sp==0){
++   for(int k=1;k<len-1;++k)sd[k]=tag[k]==1?0:1;
++  }else if(sp==1){
++   for(int k=1;k<len-1;++k)sd[k]=tag[k]==2?1:0;
++  }else if(sp==2){
++   for(int k=1;k<len-1;++k)sd[k]=(tag[k]==1||(tag[k]==0&&k<=mid))?0:1;
++  }else{
++   for(int k=1;k<len-1;++k){
++    if(tag[k]==1)sd[k]=0;
++    else if(tag[k]==2)sd[k]=1;
++    else{
++     int z=o[L+k];bool fr=false;
++     for(int p:pred[z]){int pp=pos[p];if(pp>L&&pp<R&&sd[pp-L]==1){fr=true;break;}}
++     sd[k]=fr?1:(O[z]*pab<pin[z]*oab?0:1);
++    }
++   }
++  }
++  int t0=0;bool ok=true;
++  for(int k=1;k<len-1;++k)if(sd[k]==0){
++   int x=o[L+k];
++   if(!all_full&&(L+t0<lo[x]||L+t0>hi[x])){ok=false;break;}
++   sg[t0++]=x;
++  }
++  if(!ok)continue;
++  if(!all_full&&(L+t0<lo[a]||L+t0>hi[a]||L+t0+1<lo[b]||L+t0+1>hi[b]))continue;
++  sg[t0++]=a,sg[t0++]=b;
++  for(int k=1;k<len-1;++k)if(sd[k]==1){
++   int x=o[L+k];
++   if(!all_full&&(L+t0<lo[x]||L+t0>hi[x])){ok=false;break;}
++   sg[t0++]=x;
++  }
++  if(!ok)continue;
++  if(!have_old){
++   ll oo=0;
++   for(int t=L;t<=R;++t){int x=o[t];old_c+=pin[x]*oo,oo+=O[x];}
++   if(L>0){int p=o[L-1];old_g+=sv(p*n+o[L]),old_e+=rv(p*n+o[L]);}
++   if(R+1<n){int q=o[R+1];old_g+=sv(o[R]*n+q),old_e+=rv(o[R]*n+q);}
++   for(int t=L;t<R;++t){int u=o[t],v=o[t+1];old_g+=sv(u*n+v),old_e+=rv(u*n+v);}
++   have_old=true;
++  }
++  ll new_c=0,noo=0;
++  for(int k=0;k<len;++k){int x=sg[k];new_c+=pin[x]*noo,noo+=O[x];}
++  ll c=new_c-old_c;
++  if(s.C+c>B)continue;
++  ll new_g=0,new_e=0;
++  if(L>0){int p=o[L-1];new_g+=sv(p*n+sg[0]),new_e+=rv(p*n+sg[0]);}
++  if(R+1<n){int q=o[R+1];new_g+=sv(sg[len-1]*n+q),new_e+=rv(sg[len-1]*n+q);}
++  for(int k=0;k+1<len;++k){int u=sg[k],v=sg[k+1];new_g+=sv(u*n+v),new_e+=rv(u*n+v);}
++  ll g=new_g-old_g,e=new_e-old_e;
++  double rk=double(g)*iq-2e-6*double(e)-double(c)*ib;
++  if(rk<thr||rk<=brk)continue;
++  double nv=val_of(s.G+g,s.E+e,s.C+c);
++  if(nv-cur<thr)continue;
++  brk=rk,bd={g,e,c},bnv=nv,found=true;
++  copy(sg,sg+len,bs);
++ }
++ if(!found)return false;
++ copy(bs,bs+len,s.ord.begin()+L);
++ s.refresh(L,R),s.G+=bd.g,s.E+=bd.e,s.C+=bd.c,no=bnv;
+@@ -495 +605 @@
+- int far=fw?min(n-1,i+DR):max(0,i-DR);
++ int far=fw?min(n-1,i+(cj_on?128:DR)):max(0,i-(cj_on?128:DR));
+@@ -990 +1100,2 @@
+-     if(fnd[0]+fnd[1]>0){double bc=fnd[1]/cs,bo=fnd[0]/os;csh=0.5*csh+0.5*min(0.8,max(0.05,bc/(bc+bo)));}
++     double cmax=cj_on?0.35:0.8;
++     if(fnd[0]+fnd[1]>0){double bc=fnd[1]/cs,bo=fnd[0]/os;csh=0.5*csh+0.5*min(cmax,max(0.05,bc/(bc+bo)));}
+@@ -1039 +1150 @@
+-   if(L==1&&drag_on&&rng.below(100)<DS){
++   if(L==1&&drag_on&&rng.below(100)<(cj_on?20:DS)){
+@@ -1064 +1175,4 @@
+-    if(!all_full&&fl){double nv=0;if(try_xswap(s,la,lb,lln,ib,thr,cur,nv))++dn[1],cur=nv,iq=1.0/max(double(Q_SUM+s.G),1e-9),save(0);}
++    if(!all_full&&fl){
++     double nv=0;
++     if(try_xswap(s,la,lb,lln,ib,thr,cur,nv)||(cj_on&&closure_join(s,la,lb,iq,ib,thr,cur,nv,128)))++dn[1],cur=nv,iq=1.0/max(double(Q_SUM+s.G),1e-9),save(0);
++    }
+@@ -1259 +1373 @@
+- dseg.resize(n),din.resize(n);tighten();
++ dseg.resize(n),din.resize(n),cj_in.resize(n),cj_side.resize(n),cj_seg.resize(n),cj_best.resize(n);tighten();
+@@ -1269,0 +1384,2 @@
++  bool has_mid=false;for(int a=0;a<n;++a)if(glo[a]<ghi[a]&&!is_full(a))has_mid=true;
++  cj_on=drag_on&&!all_full&&!cf&&has_mid;

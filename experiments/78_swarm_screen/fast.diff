@@ -1,0 +1,331 @@
+--- v74.cpp
++++ main.cpp
+@@ -24,0 +25,5 @@
++double IMP_RESERVE=0.07;
++u64 BASE_SEED=0x9E3779B97F4A7C15ULL;
++ll TOTAL_ITERS=0;
++ll TOTAL_LIST_BUILDS=0;
++ll TOTAL_CHAIN_CALLS=0;
+@@ -30,0 +36,11 @@
++
++u64 init_base_seed(){
++ const char* env=getenv("SOLVER_SEED");
++ if(!env||!*env)return 0x9E3779B97F4A7C15ULL;
++ u64 idx=strtoull(env,nullptr,10);
++ if(!idx)return 0x9E3779B97F4A7C15ULL;
++ u64 z=0x9E3779B97F4A7C15ULL+idx*0xBF58476D1CE4E5B9ULL;
++ z=(z^(z>>30))*0xBF58476D1CE4E5B9ULL;
++ z=(z^(z>>27))*0x94D049BB133111EBULL;
++ return z^(z>>31);
++}
+@@ -61 +77 @@
+-vector<vi> succ,pred;
++vector<vi> succ,pred,ok_out,ok_in;
+@@ -64 +80 @@
+-vector<u64> rset,fset;
++vector<u64> rset,rset_rev,fset;
+@@ -217,2 +233,8 @@
+- for(int a=0;a<n;++a)for(int b=0;b<n;++b)
+-  arc_ok_b[b*n+a]=arc_ok[a*n+b]=a!=b&&!has(rset,b,a)&&!has(fset,a,b)&&max(lo[a],lo[b]-1)<=min(hi[a],hi[b]-1);
++ ok_out.assign(n,{}),ok_in.assign(n,{});
++ for(int a=0;a<n;++a){
++  for(int b=0;b<n;++b){
++   char ok=a!=b&&!has(rset,b,a)&&!has(fset,a,b)&&max(lo[a],lo[b]-1)<=min(hi[a],hi[b]-1);
++   arc_ok_b[b*n+a]=arc_ok[a*n+b]=ok;
++   if(ok)ok_out[a].push_back(b),ok_in[b].push_back(a);
++  }
++ }
+@@ -236,0 +259,2 @@
++ rset_rev.assign(size_t(n)*words,0);
++ for(int u=0;u<n;++u)for(int v=0;v<n;++v)if(has(rset,u,v))rset_rev[size_t(v)*words+(u>>6)]|=1ULL<<(u&63);
+@@ -261,0 +286,4 @@
++  const int* o=ord.data();int* ps=pos.data();
++  ll* p0=po.data();ll* p1=pp.data();
++  const int* lo_p=lo.data();const int* hi_p=hi.data();
++  const ll* op=O.data();const ll* pp0=pin.data();
+@@ -264,12 +292,18 @@
+-   u64 lw[MAX_RUN]={},hw[MAX_RUN]={};
+-   for(int k=a0;k<=a1;++k){
+-    int a=ord[k],bl=k-lo[a],ab=hi[a]-k;
+-    pos[a]=k,po[k+1]=po[k]+O[a],pp[k+1]=pp[k]+pin[a];
+-    for(int s=0;s<MAX_RUN;++s)lw[s]|=u64(bl<=s)<<(k&63),hw[s]|=u64(ab<=s)<<(k&63);
+-   }
+-   u64 sp=~0ULL>>(63-(a1-a0))<<(a0&63);
+-   for(int s=0;s<MAX_RUN;++s){
+-    slo[s][w]=(slo[s][w]&~sp)|lw[s],shi[s][w]=(shi[s][w]&~sp)|hw[s];
+-    alo[s]=(alo[s]&~(1ULL<<w))|u64(slo[s][w]!=0)<<w;
+-    ahi[s]=(ahi[s]&~(1ULL<<w))|u64(shi[s][w]!=0)<<w;
+-   }
++   u64 l0=0,l1=0,l2=0,h0=0,h1=0,h2=0;
++   u64 bit=1ULL<<(a0&63);
++   ll cur_o=p0[a0],cur_p=p1[a0];
++   for(int k=a0;k<=a1;++k,bit<<=1){
++    int a=o[k],bl=k-lo_p[a],ab=hi_p[a]-k;
++    ps[a]=k;
++    cur_o+=op[a],cur_p+=pp0[a];
++    p0[k+1]=cur_o,p1[k+1]=cur_p;
++    if(bl<=2){l2|=bit;if(bl<=1){l1|=bit;if(bl<=0)l0|=bit;}}
++    if(ab<=2){h2|=bit;if(ab<=1){h1|=bit;if(ab<=0)h0|=bit;}}
++   }
++   u64 sp=~0ULL>>(63-(a1-a0))<<(a0&63),nsp=~sp,wb=1ULL<<w,nwb=~wb;
++   u64 v0=(slo[0][w]&nsp)|l0;slo[0][w]=v0;alo[0]=(alo[0]&nwb)|(v0?wb:0);
++   u64 v1=(slo[1][w]&nsp)|l1;slo[1][w]=v1;alo[1]=(alo[1]&nwb)|(v1?wb:0);
++   u64 v2=(slo[2][w]&nsp)|l2;slo[2][w]=v2;alo[2]=(alo[2]&nwb)|(v2?wb:0);
++   u64 u0=(shi[0][w]&nsp)|h0;shi[0][w]=u0;ahi[0]=(ahi[0]&nwb)|(u0?wb:0);
++   u64 u1=(shi[1][w]&nsp)|h1;shi[1][w]=u1;ahi[1]=(ahi[1]&nwb)|(u1?wb:0);
++   u64 u2=(shi[2][w]&nsp)|h2;shi[2][w]=u2;ahi[2]=(ahi[2]&nwb)|(u2?wb:0);
+@@ -293,0 +328,26 @@
++inline bool sw_ok(const State& s,int i,int j){
++ if(i<0||i>=j||j>=n)return false;
++ const int* o=s.ord.data();
++ int x=o[i],y=o[j];
++ if(j>hi[x]||i<lo[y])return false;
++ const u64* rx=&rset[size_t(x)*words];
++ if(rx[y>>6]>>(y&63)&1)return false;
++ int span=j-i-1;
++ if(!span)return true;
++ const auto& sx=succ[x];
++ const auto& py=pred[y];
++ if(2*span<=int(sx.size()+py.size())){
++  const u64* ry=&rset_rev[size_t(y)*words];
++  for(int t=i+1;t<j;++t){
++   int z=o[t],zw=z>>6,zb=z&63;
++   if(((rx[zw]|ry[zw])>>zb)&1){
++    if(((rx[zw]>>zb)&1)||((ry[zw]>>zb)&1))return false;
++   }
++  }
++  return true;
++ }
++ for(int u:sx)if(s.pos[u]>i&&s.pos[u]<j)return false;
++ for(int u:py)if(s.pos[u]>i&&s.pos[u]<j)return false;
++ return true;
++}
++
+@@ -294,0 +355 @@
++ if(L==1)return sw_ok(s,i,j);
+@@ -296,3 +357,4 @@
+- for(int t=0;t<L;++t)if(j+t>hi[s.ord[i+t]]||i+t<lo[s.ord[j+t]])return false;
+- for(int t=0;t<L;++t)for(int u:succ[s.ord[i+t]])if(s.pos[u]>=i+L&&s.pos[u]<j+L)return false;
+- for(int t=0;t<L;++t)for(int u:pred[s.ord[j+t]])if(s.pos[u]>=i&&s.pos[u]<j)return false;
++ const int* o=s.ord.data();
++ for(int t=0;t<L;++t)if(j+t>hi[o[i+t]]||i+t<lo[o[j+t]])return false;
++ for(int t=0;t<L;++t)for(int u:succ[o[i+t]])if(s.pos[u]>=i+L&&s.pos[u]<j+L)return false;
++ for(int t=0;t<L;++t)for(int u:pred[o[j+t]])if(s.pos[u]>=i&&s.pos[u]<j)return false;
+@@ -316 +377,0 @@
+-inline bool sw_ok(const State& s,int i,int j){return swb_ok(s,i,j,1);}
+@@ -338 +399 @@
+-bool bk_ok(const State& s,int i,int j,int k){
++inline bool bk_int_ok(const State& s,int i,int j,int k){
+@@ -344,2 +404,0 @@
+- if(lx<=ly){for(int t=i;t<=j;++t)for(int u:succ[s.ord[t]])if(s.pos[u]>j&&s.pos[u]<=k)return false;}
+- else for(int t=j+1;t<=k;++t)for(int u:pred[s.ord[t]])if(s.pos[u]>=i&&s.pos[u]<=j)return false;
+@@ -346,0 +406,29 @@
++}
++inline bool bk_prec_ok(const State& s,int i,int j,int k){
++ int lx=j-i+1,ly=k-j;
++ const int* o=s.ord.data();
++ if(lx<=ly){
++  if(lx==1){
++   int x=o[i];
++   if(ly<int(succ[x].size())){
++    const u64* rx=&rset[size_t(x)*words];
++    for(int t=j+1;t<=k;++t){int u=o[t];if(rx[u>>6]>>(u&63)&1)return false;}
++    return true;
++   }
++  }
++  for(int t=i;t<=j;++t)for(int u:succ[o[t]])if(s.pos[u]>j&&s.pos[u]<=k)return false;
++ }else{
++  if(ly==1){
++   int y=o[k];
++   if(lx<int(pred[y].size())){
++    const u64* ry=&rset_rev[size_t(y)*words];
++    for(int t=i;t<=j;++t){int u=o[t];if(ry[u>>6]>>(u&63)&1)return false;}
++    return true;
++   }
++  }
++  for(int t=j+1;t<=k;++t)for(int u:pred[o[t]])if(s.pos[u]>=i&&s.pos[u]<=j)return false;
++ }
++ return true;
++}
++bool bk_ok(const State& s,int i,int j,int k){
++ return bk_int_ok(s,i,j,k)&&bk_prec_ok(s,i,j,k);
+@@ -364 +452,2 @@
+-  if(double(d.g)*iq-2e-6*double(d.e)-double(d.c)*ib<th)continue;
++  double x=double(d.g)*iq,lin=x-2e-6*double(d.e)-double(d.c)*ib;
++  if(lin<th||(x<0.0&&lin-0.5*x*x<th-1e-13))continue;
+@@ -386 +475 @@
+- u64 s=0x9E3779B97F4A7C15ULL;
++ u64 s=BASE_SEED;
+@@ -415,0 +505 @@
++ ++TOTAL_LIST_BUILDS;
+@@ -418,0 +509,2 @@
++ const double* penp=pen.data();
++ double* avp=av.data();double* abp=ab.data();
+@@ -422,22 +514,12 @@
+-  const char* okr=arc_ok.data()+size_t(a)*n;
+-  for(int b=0;b<n;++b){
+-   int e=a*n+b;double pn=weight*pen[e];
+-   if(okr[b]){
+-    int pb=pos[b];
+-    if(pb==pa+1)pn=0.0;
+-    else if(pb>pa+1){
+-     bool o1=lo[b]<=pa+1&&pa+1<=hi[b],o2=la<=pb-1&&pb-1<=ha;
+-     if(o1||o2){
+-      ll yo=po[pb]-opa1,yp=pp[pb]-ppa1,bc=INV;
+-      if(o1)bc=min(bc,yp*O[b]-yo*pin[b]);
+-      if(o2)bc=min(bc,pya*yo-oa*yp);
+-      double ppn=un*max(0.0,double(bc));pn=um?min(pn,ppn):ppn;
+-     }
+-    }else if(pb<pa){
+-     bool o1=lo[b]<=pa&&pa<=hi[b]&&la<=pa-1&&pa-1<=ha,o2=la<=pb&&pb<=ha&&lo[b]<=pb+1&&pb+1<=hi[b];
+-     if(o1||o2){
+-      ll bc=INV;
+-      if(o1)bc=min(bc,pin[b]*(opa1-po[pb+1])-O[b]*(ppa1-pp[pb+1]));
+-      if(o2)bc=min(bc,(ppa-pp[pb])*oa-(opa-po[pb])*pya);
+-      double ppn=un*max(0.0,double(bc));pn=um?min(pn,ppn):ppn;
+-     }
++  const int row=a*n;
++  for(int b:ok_out[a]){
++   int e=row+b;double pn=weight*penp[e];
++   int pb=pos[b];
++   if(pb==pa+1)pn=0.0;
++   else if(pb>pa+1){
++    bool o1=lo[b]<=pa+1&&pa+1<=hi[b],o2=la<=pb-1&&pb-1<=ha;
++    if(o1||o2){
++     ll yo=po[pb]-opa1,yp=pp[pb]-ppa1,bc=INV;
++     if(o1)bc=min(bc,yp*O[b]-yo*pin[b]);
++     if(o2)bc=min(bc,pya*yo-oa*yp);
++     double ppn=un*max(0.0,double(bc));pn=um?min(pn,ppn):ppn;
+@@ -445,2 +527,10 @@
+-   }
+-   ab[b*n+a]=av[e]=double(sv(e))*gw-2e-6*double(rv(e))-pn;
++   }else if(pb<pa){
++    bool o1=lo[b]<=pa&&pa<=hi[b]&&la<=pa-1&&pa-1<=ha,o2=la<=pb&&pb<=ha&&lo[b]<=pb+1&&pb+1<=hi[b];
++    if(o1||o2){
++     ll bc=INV;
++     if(o1)bc=min(bc,pin[b]*(opa1-po[pb+1])-O[b]*(ppa1-pp[pb+1]));
++     if(o2)bc=min(bc,(ppa-pp[pb])*oa-(opa-po[pb])*pya);
++     double ppn=un*max(0.0,double(bc));pn=um?min(pn,ppn):ppn;
++    }
++   }
++   abp[b*n+a]=avp[e]=double(sv(e))*gw-2e-6*double(rv(e))-pn;
+@@ -450,14 +540,24 @@
+- ncnt.assign(n,0),pcnt.assign(n,0),slo.resize(n),shi.resize(n);
+- vi idx(n);const double* w=nullptr;
+- for(int x=0;rlist&&x<n;++x)run_range(s,s.pos[x],1,slo[x],shi[x]);
+- auto cmp=[&](int x,int y){return w[x]>w[y];};
+- auto fill=[&](int a,bool fl,int* o,int& cn,double& hd){
+-  const char* ok=(fl?arc_ok:arc_ok_b).data()+size_t(a)*n;
+-  w=(fl?av:ab).data()+size_t(a)*n;
+-  int* ls=idx.data();int sz=0;
+-  for(int b=0;b<n;++b)ls[sz]=b,sz+=ok[b];
+-  if(!sz)return;
+-  int tp=*min_element(ls,ls+sz,cmp);
+-  hd=fl?av[a*n+tp]:av[tp*n+a];
+-  if(rlist)sz=int(remove_if(ls,ls+sz,[&](int b){return fl?!reachable(s,a,b):!reachable(s,b,a);})-ls);
+-  cn=min(LS,sz);partial_sort(ls,ls+cn,ls+sz,cmp);copy(ls,ls+cn,o);
++ ncnt.assign(n,0),pcnt.assign(n,0);
++ if(rlist){slo.resize(n),shi.resize(n);for(int x=0;x<n;++x)run_range(s,s.pos[x],1,slo[x],shi[x]);}
++ int tv_idx[64];double tv_val[64];
++ auto fill=[&](int a,bool fl,const vi& cands,int* o,int& cn,double& hd){
++  if(cands.empty())return;
++  const double* w=(fl?avp:abp)+size_t(a)*n;
++  double best=-1e300;int sz=0;double thr=-1e300;
++  for(int b:cands){
++   double v=w[b];
++   if(v>best)best=v;
++   if(rlist&&(fl?!reachable(s,a,b):!reachable(s,b,a)))continue;
++   if(sz<LS){
++    int p=sz++;
++    while(p>0&&v>tv_val[p-1])tv_val[p]=tv_val[p-1],tv_idx[p]=tv_idx[p-1],--p;
++    tv_val[p]=v,tv_idx[p]=b;
++    if(sz==LS)thr=tv_val[LS-1];
++   }else if(v>thr){
++    int p=LS-1;
++    while(p>0&&v>tv_val[p-1])tv_val[p]=tv_val[p-1],tv_idx[p]=tv_idx[p-1],--p;
++    tv_val[p]=v,tv_idx[p]=b,thr=tv_val[LS-1];
++   }
++  }
++  hd=best,cn=sz;
++  for(int i=0;i<sz;++i)o[i]=tv_idx[i];
+@@ -465 +565,4 @@
+- for(int a=0;a<n;++a)fill(a,true,&nof[size_t(a)*LS],ncnt[a],outb[a]),fill(a,false,&pof[size_t(a)*LS],pcnt[a],inb[a]);
++ for(int a=0;a<n;++a){
++  fill(a,true,ok_out[a],&nof[size_t(a)*LS],ncnt[a],outb[a]);
++  fill(a,false,ok_in[a],&pof[size_t(a)*LS],pcnt[a],inb[a]);
++ }
+@@ -504 +607 @@
+-  if(fw?has(rset,x,y):has(rset,y,x)){
++  if(fw?has(rset,x,y):has(rset_rev,x,y)){
+@@ -535,0 +639 @@
++ const char* okp=arc_ok.data();
+@@ -537 +641,3 @@
+-  if(i<0||j<i||k<=j||k>=n||(!all_full&&!bk_bits(s,i,j,k)))return;
++  if(i<0||j<i||k<=j||k>=n)return;
++  if(!okp[o[k]*n+o[i]]||(i>0&&!okp[o[i-1]*n+o[j+1]])||(k+1<n&&!okp[o[j]*n+o[k+1]]))return;
++  if(!all_full&&!bk_bits(s,i,j,k))return;
+@@ -573,0 +680 @@
++ ++TOTAL_CHAIN_CALLS;
+@@ -975,2 +1082,5 @@
+- double th=hot*sc,tc=COLD*sc,tmp=th,cur=val_of(s.G,s.E,s.C),bv=cur,lsh=LSH,csh=0.3,fnd[2]={0,0},cs=0,sl=bg;
+- ll tr[2]={0,0},dn[2]={0,0},ct[2]={0,0};int cev=CE;
++ double th=hot*sc,tc=COLD*sc,log_r=log(tc/th),tmp=th,cur=val_of(s.G,s.E,s.C),bv=cur,lsh=LSH,csh=0.3,fnd[2]={0,0},cs=0,sl=bg;
++ ll tr[2]={0,0},dn[2]={0,0},ct[2]={0,0};
++ int cev=CE;
++ uint32_t cev_thr=cev?uint32_t(0xFFFFFFFFU/uint32_t(cev)):0;
++ uint32_t pe_thr=uint32_t(0xFFFFFFFFU/uint32_t(PE));
+@@ -978 +1088,2 @@
+- for(ll it=0;;++it){
++ ll it=0;
++ for(;;++it){
+@@ -982 +1093,3 @@
+-   tmp=th*pow(tc/th,usl?0.40*fr+0.60*pow(fr,12):fr);
++   double ex=fr;
++   if(usl){double f2=fr*fr,f4=f2*f2;ex=0.40*fr+0.60*(f4*f4*f4);}
++   tmp=th*exp(log_r*ex);
+@@ -991,0 +1105 @@
++     cev_thr=cev?uint32_t(0xFFFFFFFFU/uint32_t(cev)):0;
+@@ -997 +1111 @@
+-  if(int((r>>30)%PE)==0){
++  if(uint32_t(r>>30)<=pe_thr){
+@@ -1001 +1115 @@
+-  if(cev&&int((r>>48)%cev)==0){
++  if(cev&&uint32_t(rng.next()>>32)<=cev_thr){
+@@ -1044 +1158,2 @@
+-     if(double(d.g)*iq-2e-6*double(d.e)-double(d.c)*ib<thr)continue;
++     double x=double(d.g)*iq,lin=x-2e-6*double(d.e)-double(d.c)*ib;
++     if(lin<thr||(x<0.0&&lin-0.5*x*x<thr-1e-13))continue;
+@@ -1059,5 +1174,9 @@
+-  if(double(d.g)*iq-2e-6*double(d.e)-double(d.c)*ib<thr)continue;
+-  double nx=val_of(s.G+d.g,s.E+d.e,s.C+d.c);if(nx-cur<thr)continue;
+-  if(k<0){if(!sw_ok(s,i,j))continue;swap(s.ord[i],s.ord[j]);s.refresh(i,j);}
+-  else{
+-   if(!sr&&!bk_ok(s,i,j,k)){
++  double x=double(d.g)*iq,lin=x-2e-6*double(d.e)-double(d.c)*ib;
++  if(lin<thr||(x<0.0&&lin-0.5*x*x<thr-1e-13))continue;
++  double nx=0;
++  if(k<0){
++   if(!sw_ok(s,i,j))continue;
++   nx=val_of(s.G+d.g,s.E+d.e,s.C+d.c);if(nx-cur<thr)continue;
++   swap(s.ord[i],s.ord[j]);s.refresh(i,j);
++  }else{
++   if(!sr&&!bk_int_ok(s,i,j,k)){
+@@ -1066,0 +1186,5 @@
++   nx=val_of(s.G+d.g,s.E+d.e,s.C+d.c);if(nx-cur<thr)continue;
++   if(!sr&&!bk_prec_ok(s,i,j,k)){
++    if(!all_full&&fl){double nv=0;if(try_xswap(s,la,lb,lln,ib,thr,cur,nv))++dn[1],cur=nv,iq=1.0/max(double(Q_SUM+s.G),1e-9),save(0);}
++    continue;
++   }
+@@ -1070,0 +1195 @@
++ TOTAL_ITERS+=it;
+@@ -1175 +1300 @@
+- if(n<4)return ord;
++ if(n<4||elapsed()>=until)return ord;
+@@ -1256,0 +1382,2 @@
++ BASE_SEED=init_base_seed();
++ if(const char* r=getenv("IMP_RESERVE"))IMP_RESERVE=atof(r);
+@@ -1271 +1398 @@
+-  if(slow)TIME_LIMIT-=0.07*max(0.0,end-elapsed());
++  if(slow)TIME_LIMIT-=IMP_RESERVE*max(0.0,end-elapsed());
+@@ -1274,0 +1402 @@
++ if(getenv("SHOW_STATS"))fprintf(stderr,"STATS it=%lld lb=%lld ch=%lld el=%.4f\n",TOTAL_ITERS,TOTAL_LIST_BUILDS,TOTAL_CHAIN_CALLS,elapsed());

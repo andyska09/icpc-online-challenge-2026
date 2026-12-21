@@ -1,0 +1,355 @@
+--- v74.cpp
++++ main.cpp
+@@ -1204,0 +1205,326 @@
++
++inline bool eval_ord_fast(const vi& o,ll& g,ll& e,ll& c){
++ g=e=0;ll tk=L0;c=0;
++ for(int k=0;k<n;++k){
++  int a=o[k];
++  c+=pin[a]*tk+pout[a]*O[a],tk+=O[a];
++  if(k+1<n){int b=o[k+1];g+=sv(a*n+b),e+=rv(a*n+b);}
++ }
++ return c<=B;
++}
++
++template<int MW>
++bool win_dp_at_t(State& s,const int* pl,int k,double ib,double& bv0){
++ constexpr double DN=-1e300;
++ static double f[(1<<MW)*MW],at[MW][MW],lf[MW][MW],rt[MW][MW],py[MW],bs[MW],gp[MW];
++ static signed char fr[(1<<MW)*MW];
++ static int sn[1<<MW],ft[MW],wn[MW],nd[MW],bt[MW],fs[MW],fn[MW];
++ static ll ool[1<<MW],oo[MW+1];static bool jn[MW+1];
++ int full=(1<<k)-1;const int* o=s.ord.data();
++ double gw=1.0/max(double(Q_SUM+s.G),1e-9);
++ auto sc=[&](int a,int b){return gw*double(sv(a*n+b))-2e-6*double(rv(a*n+b));};
++ auto ch=[&](int a){for(int j=0;j<k;++j)if(pl[j]==s.pos[a])return true;return false;};
++ oo[0]=0,jn[k]=false;
++ for(int j=0;j<k;++j){
++  wn[j]=o[pl[j]],oo[j+1]=oo[j]+O[wn[j]],jn[j]=j>0&&pl[j]==pl[j-1]+1;
++  bs[j]=double(L0+s.po[pl[j]]-oo[j]),gp[j]=j>0?double(s.pp[pl[j]]-s.pp[pl[j-1]+1])*ib:0.0;
++ }
++ for(int x=0;x<k;++x){
++  int a=wn[x];nd[x]=0,fs[x]=lo[a],fn[x]=hi[a],py[x]=double(pin[a])*ib;
++  for(int u:pred[a])if(!ch(u))fs[x]=max(fs[x],s.pos[u]+1);
++  for(int v:succ[a])if(!ch(v))fn[x]=min(fn[x],s.pos[v]-1);
++  for(int y=0;y<k;++y){if(edge[wn[y]*n+a])nd[x]|=1<<y;at[x][y]=sc(wn[y],a);}
++  for(int j=0;j<k;++j)lf[j][x]=!jn[j]&&pl[j]>0?sc(o[pl[j]-1],a):0.0,rt[j][x]=!jn[j+1]&&pl[j]+1<n?sc(a,o[pl[j]+1]):0.0;
++ }
++ ool[0]=0;
++ for(int m=1;m<=full;++m){ool[m]=ool[m&(m-1)]+O[wn[ctz(m)]];sn[m]=0;}
++ for(int j=0;j<k;++j){ft[j]=0;for(int x=0;x<k;++x)ft[j]|=(fs[x]<=pl[j]&&pl[j]<=fn[x])<<x;}
++ for(int x=0;x<k;++x)if(!nd[x]&&(ft[0]>>x&1))f[(1<<x)*k+x]=lf[0][x]-py[x]*bs[0],fr[(1<<x)*k+x]=-1,sn[1<<x]=1<<x;
++ int fre=0;for(int x=0;x<k;++x)fre|=!nd[x]<<x;
++ for(int m=1;m<full;++m){
++  if(!sn[m])continue;
++  int j=popc(m),rd=ft[j]&~m,op=rd&fre;
++  for(int z=rd&~fre;z;z&=z-1)if(!(nd[ctz(z)]&~m))op|=z&-z;
++  if(!op)continue;
++  double om=double(ool[m]),sh=gp[j]*(om-double(oo[j]));const double* hr=f+m*k;
++  for(int z=op;z;z&=z-1){
++   int x=ctz(z);double cg=py[x]*(bs[j]+om);
++   int ls=sn[m],ag=ctz(ls);
++   double tp=hr[ag]+(jn[j]?at[x][ag]:rt[j-1][ag]+lf[j][x])-cg-sh;
++   for(ls&=ls-1;ls;ls&=ls-1){
++    int l=ctz(ls);
++    double v=hr[l]+(jn[j]?at[x][l]:rt[j-1][l]+lf[j][x])-cg-sh;
++    if(v>tp)tp=v,ag=l;
++   }
++   f[(m|1<<x)*k+x]=tp,fr[(m|1<<x)*k+x]=static_cast<signed char>(ag),sn[m|1<<x]|=1<<x;
++  }
++ }
++ int last=-1;double bestf=DN;
++ for(int x=0;x<k;++x)if(sn[full]>>x&1){double v=f[full*k+x]+rt[k-1][x];if(v>bestf)bestf=v,last=x;}
++ if(last<0)return false;
++ for(int m=full,j=k-1;j>=0;--j){int pv=fr[m*k+last];bt[j]=wn[last],m^=1<<last,last=pv;}
++ if(equal(bt,bt+k,wn))return false;
++ ll g=0,e=0,c=0,no=0;
++ auto chg=[&](int a,int b,int sg){g+=sg*sv(a*n+b),e+=sg*rv(a*n+b);};
++ for(int j=0;j<k;++j){
++  int p=pl[j];
++  if(jn[j])chg(wn[j-1],wn[j],-1),chg(bt[j-1],bt[j],1);
++  else if(p>0)chg(o[p-1],wn[j],-1),chg(o[p-1],bt[j],1);
++  if(!jn[j+1]&&p+1<n)chg(wn[j],o[p+1],-1),chg(bt[j],o[p+1],1);
++  if(j>0)c+=(s.pp[p]-s.pp[pl[j-1]+1])*(no-oo[j]);
++  ll fb=L0+s.po[p]-oo[j];
++  c+=pin[bt[j]]*(fb+no)-pin[wn[j]]*(fb+oo[j]),no+=O[bt[j]];
++ }
++ if(s.C+c>B)return false;
++ double nv=val_of(s.G+g,s.E+e,s.C+c);
++ if(nv<=bv0+1e-13)return false;
++ for(int j=0;j<k;++j)s.ord[pl[j]]=bt[j];
++ s.refresh(pl[0],pl[k-1]),s.G+=g,s.E+=e,s.C+=c,bv0=nv;
++ return true;
++}
++
++template<int MW>
++bool win_dp_sweep_t(State& s,double& bv0,double dl,int off){
++ vi fp;fp.reserve(n);
++ for(int p=0;p<n;++p)if(lo[s.ord[p]]<hi[s.ord[p]])fp.push_back(p);
++ if(int(fp.size())<2)return false;
++ int k=min(MW,int(fp.size()));bool any=false;int st=max(1,MW<=9?k/2-1:k/2);
++ for(int i=off%st;i+k<=int(fp.size())&&elapsed()<dl;i+=st)if(win_dp_at_t<MW>(s,fp.data()+i,k,1.0/double(B),bv0))any=true;
++ if(elapsed()<dl&&int(fp.size())>=k)if(win_dp_at_t<MW>(s,fp.data()+(int(fp.size())-k),k,1.0/double(B),bv0))any=true;
++ return any;
++}
++
++struct HunBuf{
++ vd u,v,minv;
++ vi p,way;
++ vc used;
++ bool solve(const vd& cost,int m,vi& match){
++  u.assign(m+1,0.0),v.assign(m+1,0.0),p.assign(m+1,0),way.assign(m+1,0);
++  minv.resize(m+1),used.resize(m+1);
++  for(int i=1;i<=m;++i){
++   p[0]=i;int j0=0;
++   fill(minv.begin(),minv.end(),1e100);
++   fill(used.begin(),used.end(),0);
++   do{
++    used[j0]=1;int i0=p[j0],j1=0;double delta=1e100;
++    const double* cr=cost.data()+size_t(i0-1)*m;
++    double ui=u[i0];
++    for(int j=1;j<=m;++j)if(!used[j]){
++     double cur=cr[j-1]-ui-v[j];
++     if(cur<minv[j])minv[j]=cur,way[j]=j0;
++     if(minv[j]<delta)delta=minv[j],j1=j;
++    }
++    if(!j1)return false;
++    if(delta<0.0)delta=0.0;
++    for(int j=0;j<=m;++j){
++     if(used[j])u[p[j]]+=delta,v[j]-=delta;
++     else minv[j]-=delta;
++    }
++    j0=j1;
++   }while(p[j0]!=0);
++   do{int j1=way[j0];p[j0]=p[j1];j0=j1;}while(j0);
++  }
++  match.assign(m,-1);
++  for(int j=1;j<=m;++j)if(p[j]>0)match[j-1]=p[j]-1;
++  return true;
++ }
++};
++
++bool fw_lap_step(State& s,double& bv0,Rng& rng,double dl,int kmin,int kmax,int fw_iters){
++ static HunBuf hb;
++ static vi free_p,ord_i,ch_p,ch_a,ps,as,lv,rv0,match;
++ static vc ban_p,in_a,okm;
++ static vd gmat,emat,val_ij,X,hcost,o_x,p_x,o_y,p_y,dx_o,dx_p,ofix,pfix,pref_o,suff_p,ao,ap;
++ free_p.clear();
++ for(int p=0;p<n;++p)if(lo[s.ord[p]]<hi[s.ord[p]])free_p.push_back(p);
++ int fn=int(free_p.size());if(fn<8)return false;
++ int Kt=min(fn/2,kmin+rng.below(max(1,kmax-kmin+1)));
++ if(Kt<4)return false;
++ int strat=rng.below(4);
++ ord_i.resize(fn);for(int i=0;i<fn;++i)ord_i[i]=i;
++ double lam0=1.0/max(1LL,Q_SUM+s.G);
++ auto aw0=[&](int a,int b){return a<0||b<0?0.0:lam0*double(sv(a*n+b))-2e-6*double(rv(a*n+b));};
++ if(strat==0){
++  vd sc(fn);
++  for(int i=0;i<fn;++i){
++   int p=free_p[i],a=s.ord[p];
++   double r=(p>0?outb[s.ord[p-1]]-aw0(s.ord[p-1],a):0.0)+(p+1<n?inb[s.ord[p+1]]-aw0(a,s.ord[p+1]):0.0);
++   sc[i]=r+0.004*double(rng.below(1000))/1000.0;
++  }
++  sort(ord_i.begin(),ord_i.end(),[&](int x,int y){return sc[x]>sc[y];});
++ }else if(strat==1){
++  for(int i=fn-1;i>0;--i)swap(ord_i[i],ord_i[rng.below(i+1)]);
++ }else if(strat==2){
++  int w=min(fn,max(Kt*2,Kt+40)),st=rng.below(max(1,fn-w+1));
++  ord_i.resize(w);for(int i=0;i<w;++i)ord_i[i]=st+i;
++  for(int i=w-1;i>0;--i)swap(ord_i[i],ord_i[rng.below(i+1)]);
++ }else{
++  int seed=s.ord[free_p[rng.below(fn)]];
++  double sr=log(double(max(1LL,O[seed]))/double(max(1LL,pin[seed])));
++  vd sc(fn);
++  for(int i=0;i<fn;++i){
++   int a=s.ord[free_p[i]];
++   double ar=log(double(max(1LL,O[a]))/double(max(1LL,pin[a])));
++   sc[i]=fabs(ar-sr)+0.15*double(rng.below(1000))/1000.0;
++  }
++  sort(ord_i.begin(),ord_i.end(),[&](int x,int y){return sc[x]<sc[y];});
++ }
++ ch_p.clear(),ch_a.clear();ch_p.reserve(Kt),ch_a.reserve(Kt);
++ ban_p.assign(n,0);
++ for(int idx:ord_i){
++  int p=free_p[idx],a=s.ord[p];
++  if(ban_p[p])continue;
++  bool ok=true;
++  for(int b:ch_a)if(has(rset,a,b)||has(rset,b,a)){ok=false;break;}
++  if(!ok)continue;
++  ch_p.push_back(p),ch_a.push_back(a);
++  ban_p[p]=1;if(p>0)ban_p[p-1]=1;if(p+1<n)ban_p[p+1]=1;
++  if(int(ch_p.size())>=Kt)break;
++ }
++ int K=int(ch_p.size());if(K<4)return false;
++ vi sp_ord(K);for(int i=0;i<K;++i)sp_ord[i]=i;
++ sort(sp_ord.begin(),sp_ord.end(),[&](int x,int y){return ch_p[x]<ch_p[y];});
++ ps.resize(K),as.resize(K),lv.resize(K),rv0.resize(K),ao.resize(K),ap.resize(K);
++ in_a.assign(n,0);
++ for(int j=0;j<K;++j){
++  int idx=sp_ord[j],p=ch_p[idx],a=ch_a[idx];
++  ps[j]=p,as[j]=a,ao[j]=double(O[a]),ap[j]=double(pin[a]);
++  lv[j]=p>0?s.ord[p-1]:-1,rv0[j]=p+1<n?s.ord[p+1]:-1;
++  in_a[a]=1;
++ }
++ ofix.resize(K),pfix.resize(K);
++ double acc_o=0.0;
++ for(int j=0;j<K;++j){ofix[j]=double(L0+s.po[ps[j]])-acc_o;acc_o+=ao[j];}
++ double acc_p=0.0;
++ for(int j=K-1;j>=0;--j){pfix[j]=double(s.pp[n]-s.pp[ps[j]+1])-acc_p;acc_p+=ap[j];}
++ double g_rem=0.0,e_rem=0.0,c_rem=0.0;
++ size_t K2=size_t(K)*K;
++ gmat.assign(K2,0.0),emat.assign(K2,0.0),okm.assign(K2,0);
++ for(int i=0;i<K;++i){
++  int a=as[i],lp=lo[a],hp=hi[a];
++  for(int u:pred[a])if(!in_a[u])lp=max(lp,s.pos[u]+1);
++  for(int v:succ[a])if(!in_a[v])hp=min(hp,s.pos[v]-1);
++  for(int j=0;j<K;++j){
++   int p=ps[j];if(p<lp||p>hp)continue;
++   size_t id=size_t(i)*K+j;okm[id]=1;
++   double gg=0.0,ee=0.0;
++   if(lv[j]>=0)gg+=double(sv(lv[j]*n+a)),ee+=double(rv(lv[j]*n+a));
++   if(rv0[j]>=0)gg+=double(sv(a*n+rv0[j])),ee+=double(rv(a*n+rv0[j]));
++   gmat[id]=gg,emat[id]=ee;
++  }
++ }
++ for(int j=0;j<K;++j){
++  size_t id=size_t(j)*K+j;
++  g_rem+=gmat[id],e_rem+=emat[id];
++  c_rem+=ap[j]*ofix[j]+ao[j]*pfix[j];
++ }
++ double G_base=double(s.G)-g_rem,E_base=double(s.E)-e_rem;
++ double q_exact=0.0,rp_sum=0.0;
++ for(int j=K-1;j>=0;--j){q_exact+=ao[j]*rp_sum;rp_sum+=ap[j];}
++ double C_base=double(s.C)-c_rem-q_exact;
++ val_ij.resize(K2),X.resize(K2),hcost.resize(K2);
++ o_x.resize(K),p_x.resize(K),o_y.resize(K),p_y.resize(K),dx_o.resize(K),dx_p.resize(K);
++ pref_o.resize(K),suff_p.resize(K);
++ double mus[4]={1.0,1.5,2.5,4.0};
++ bool imp=false,saw_infeas_good=false;
++ vi cand;
++ double best_found=bv0;
++ vi best_cand;
++ for(int mi=0;mi<4;++mi){
++  if(mi>0&&!saw_infeas_good)break;
++  if(elapsed()>=dl)break;
++  double mu=mus[mi],ib=mu/double(B);
++  X.assign(K2,0.0);
++  for(int j=0;j<K;++j)X[size_t(j)*K+j]=1.0,o_x[j]=ao[j],p_x[j]=ap[j];
++  double Gx=double(s.G),Ex=double(s.E),Cx=double(s.C);
++  double fx=log(max(double(Q_SUM)+Gx,1e-9))-2e-6*Ex-ib*Cx;
++  double prev_fx=fx;
++  for(int it=0;it<fw_iters&&elapsed()<dl;++it){
++   double acc=0.0;
++   for(int j=0;j<K;++j){pref_o[j]=ofix[j]+acc;acc+=o_x[j];}
++   acc=0.0;
++   for(int j=K-1;j>=0;--j){suff_p[j]=pfix[j]+acc;acc+=p_x[j];}
++   double gw=1.0/max(double(Q_SUM)+Gx,1e-9);
++   for(int i=0;i<K;++i){
++    double rmn=1e100;
++    size_t row=size_t(i)*K;
++    for(int j=0;j<K;++j){
++     size_t id=row+j;if(!okm[id])continue;
++     double vv=-(gw*gmat[id]-2e-6*emat[id]-ib*(ap[i]*pref_o[j]+ao[i]*suff_p[j]));
++     val_ij[id]=vv;if(vv<rmn)rmn=vv;
++    }
++    double rmx=-1e100;
++    for(int j=0;j<K;++j){size_t id=row+j;if(okm[id]){double t=val_ij[id]-rmn;val_ij[id]=t;if(t>rmx)rmx=t;}}
++    double span=max(rmx,1e-9);
++    double big=double(K+4)*span+1.0;
++    for(int j=0;j<K;++j){size_t id=row+j;hcost[id]=okm[id]?val_ij[id]:big;}
++   }
++   double gmax=0.0;
++   for(size_t id=0;id<K2;++id)if(okm[id]&&val_ij[id]>gmax)gmax=val_ij[id];
++   double gbig=double(K+4)*max(gmax,1e-9)+10.0;
++   for(size_t id=0;id<K2;++id)if(!okm[id])hcost[id]=gbig;
++   if(!hb.solve(hcost,K,match))break;
++   bool valid_m=true,chg=false;
++   for(int j=0;j<K;++j){
++    int i=match[j];
++    if(i<0||!okm[size_t(i)*K+j]){valid_m=false;break;}
++    if(i!=j)chg=true;
++   }
++   if(!valid_m||!chg)break;
++   double Gy=G_base,Ey=E_base;
++   for(int j=0;j<K;++j){
++    int i=match[j];size_t id=size_t(i)*K+j;
++    Gy+=gmat[id],Ey+=emat[id];
++    o_y[j]=ao[i],p_y[j]=ap[i];
++    dx_o[j]=o_y[j]-o_x[j],dx_p[j]=p_y[j]-p_x[j];
++   }
++   double Cy=C_base,rs_p=0.0;
++   for(int j=K-1;j>=0;--j){Cy+=p_y[j]*ofix[j]+o_y[j]*pfix[j]+o_y[j]*rs_p;rs_p+=p_y[j];}
++   cand=s.ord;
++   for(int j=0;j<K;++j)cand[ps[j]]=as[match[j]];
++   ll cg=0,ce=0,cc=0;
++   if(eval_ord_fast(cand,cg,ce,cc)){
++    if(order_ok(cand,lo,hi,false)){
++     double cv=val_of(cg,ce,cc);
++     if(cv>best_found+1e-13)best_found=cv,best_cand=cand,imp=true;
++    }
++   }else{
++    double uv=val_of(cg,ce,cc);
++    if(uv>bv0+1e-13)saw_infeas_good=true;
++   }
++   if(it+1>=fw_iters)break;
++   double dG=Gy-Gx,dE=Ey-Ex,c1=0.0,c2=0.0,dr_p=0.0;
++   for(int j=K-1;j>=0;--j){
++    c1+=dx_p[j]*pref_o[j]+dx_o[j]*suff_p[j];
++    c2+=dx_o[j]*dr_p;
++    dr_p+=dx_p[j];
++   }
++   double ba=0.0,bf=fx;
++   auto eval_a=[&](double a){return log(max(double(Q_SUM)+Gx+a*dG,1e-9))-2e-6*(Ex+a*dE)-ib*(Cx+a*c1+a*a*c2);};
++   for(int s0=1;s0<=10;++s0){
++    double a=0.1*double(s0),fv=eval_a(a);
++    if(fv>bf)bf=fv,ba=a;
++   }
++   double lo_a=max(0.0,ba-0.1),hi_a=min(1.0,ba+0.1);
++   for(int g0=0;g0<8;++g0){
++    double m1=lo_a+(hi_a-lo_a)*0.381966,m2=lo_a+(hi_a-lo_a)*0.618034;
++    double f1=eval_a(m1),f2=eval_a(m2);
++    if(f1>f2)hi_a=m2;else lo_a=m1;
++    if(f1>bf)bf=f1,ba=m1;
++    if(f2>bf)bf=f2,ba=m2;
++   }
++   if(ba<=1e-6||bf<=prev_fx+1e-14)break;
++   double oma=1.0-ba;
++   for(size_t id=0;id<K2;++id)X[id]*=oma;
++   for(int j=0;j<K;++j){
++    X[size_t(match[j])*K+j]+=ba;
++    o_x[j]+=ba*dx_o[j],p_x[j]+=ba*dx_p[j];
++   }
++   Gx+=ba*dG,Ex+=ba*dE,Cx+=ba*c1+ba*ba*c2,fx=bf,prev_fx=bf;
++  }
++  if(imp)break;
++ }
++ if(imp){s.build(best_cand);bv0=best_found;return true;}
++ return false;
++}
++
+@@ -1207 +1533 @@
+- if(!pn||n<20)return anneal(start,until,hot,cf,slow);
++ if(n<20)return anneal(start,until,hot,cf,slow);
+@@ -1210 +1536,11 @@
+- weight=1.0;State s;s.build(best);double bv0=val_of(s.G,s.E,s.C);Rng rng;int dr=0;
++ weight=1.0;State s;s.build(best);double bv0=val_of(s.G,s.E,s.C);Rng rng;
++ build_lists_pos(s,false);
++ if(!pn){
++  int dry=0;
++  for(int it=0;elapsed()<until;++it){
++   if(fw_lap_step(s,bv0,rng,until,30,120,5))best=s.ord,dry=0,build_lists_pos(s,false);
++   else if(++dry>=40)break;
++  }
++  return best;
++ }
++ int dr=0;
+@@ -1218,0 +1555,4 @@
++  if(vg)build_lists_pos(s,false);
++  for(int li=0;li<24&&elapsed()<until;++li){
++   if(fw_lap_step(s,bv0,rng,until,25,100,5))best=s.ord,vg=true,dr=0,build_lists_pos(s,false);
++  }
+@@ -1222 +1562 @@
+-  if(ck.C<=B&&cv>bv0+1e-13)bv0=cv,best=std::move(cd),s.build(best),sg=true,dr=0;
++  if(ck.C<=B&&cv>bv0+1e-13)bv0=cv,best=std::move(cd),s.build(best),sg=true,dr=0,build_lists_pos(s,false);
+@@ -1242 +1581,0 @@
+-

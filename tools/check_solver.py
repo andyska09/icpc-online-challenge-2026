@@ -43,7 +43,17 @@ def main():
     line("standard library only: no __builtin_", "__builtin_" not in source.read_text())
     sanitized, _ = build(source, BIN / "check_san", SANITIZED)
     line("builds with the sanitizers", sanitized)
-    with_moves, _ = build(ROOT / "tools/check_moves.cpp", BIN / "check_moves", [*RELEASE, f'-DSOLVER="{source.resolve()}"'])
+    flags = [*RELEASE, f'-DSOLVER="{source.resolve()}"']
+    code = source.read_text()
+    tests = [["walk", "5000", "3"], ["arcs"], ["chains", "3000"]]
+    if "build_lists_pos(" in code:
+        flags.append("-DPACKED_SOLVER")
+    if "bool exchange_blocks(" in code:
+        flags.append("-DCHECK_EXCHANGE")
+        tests.append(["exchange"])
+    with_moves, errors = build(ROOT / "tools/check_moves.cpp", BIN / "check_moves", flags)
+    if not with_moves:
+        print("\n".join(errors), file=sys.stderr)
     line("tools/check_moves.cpp builds with this solver", with_moves)
     small = sorted(SMALL.glob("*.in"))
     if not (built and sanitized and with_moves and small):
@@ -54,8 +64,12 @@ def main():
 
     files = [ROOT / "samples/01.in", ROOT / "samples/02.in", *small[:60], *dev[::15]]
     with lock():
-        modes = {mode[0]: subprocess.run([BIN / "check_moves", *mode, *files], capture_output=True, text=True).stdout.splitlines()[-1:]
-                 for mode in (["walk", "5000", "3"], ["arcs"], ["chains", "3000"])}
+        modes = {}
+        for mode in tests:
+            run = subprocess.run([BIN / "check_moves", *mode, *files], capture_output=True, text=True)
+            modes[mode[0]] = run.stdout.splitlines()[-1:] if run.returncode == 0 else ["FAIL"]
+            if modes[mode[0]] != ["PASS"]:
+                print(run.stdout, run.stderr, file=sys.stderr)
     line("moves against a full recomputation: " + ", ".join(f"{mode} {' '.join(last) or 'crash'}" for mode, last in modes.items()),
          all(last == ["PASS"] for last in modes.values()))
 

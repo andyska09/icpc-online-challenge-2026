@@ -1,0 +1,412 @@
+--- v74.cpp
++++ main.cpp
+@@ -315,0 +316,35 @@
++
++inline bool rev_ok(const State& s,int i,int j){
++ if(!all_full)for(int t=i;t<=j;++t){int a=s.ord[t],p=i+j-t;if(p<lo[a]||p>hi[a])return false;}
++ if(drag_on)for(int t=i;t<j;++t)for(int u:succ[s.ord[t]])if(s.pos[u]<=j)return false;
++ return true;
++}
++inline ll rev_c(const State& s,int i,int j){
++ ll base=s.po[i]+s.po[j+1],dc=0;
++ const int* o=s.ord.data();
++ const ll* po=s.po.data();
++ for(int t=i;t<=j;++t)dc+=pin[o[t]]*(base-po[t+1]-po[t]);
++ return dc;
++}
++inline Delta rev_d(const State& s,int i,int j,ll c){
++ const int* o=s.ord.data();ll g=0,e=0;
++ for(int t=i;t<j;++t){
++  int a=o[t],b=o[t+1];
++  g+=sv(b*n+a)-sv(a*n+b),e+=rv(b*n+a)-rv(a*n+b);
++ }
++ if(i>0){int p=o[i-1];g+=sv(p*n+o[j])-sv(p*n+o[i]),e+=rv(p*n+o[j])-rv(p*n+o[i]);}
++ if(j+1<n){int q=o[j+1];g+=sv(o[i]*n+q)-sv(o[j]*n+q),e+=rv(o[i]*n+q)-rv(o[j]*n+q);}
++ return {g,e,c};
++}
++inline bool try_rev(State& s,int i,int j,double iq,double ib,double thr,double cur,double& no){
++ if(i<0||j<=i||j>=n||!rev_ok(s,i,j))return false;
++ ll c=rev_c(s,i,j);if(s.C+c>B)return false;
++ Delta d=rev_d(s,i,j,c);
++ if(double(d.g)*iq-2e-6*double(d.e)-double(d.c)*ib<thr)return false;
++ double nx=val_of(s.G+d.g,s.E+d.e,s.C+d.c);
++ if(nx-cur<thr)return false;
++ reverse(s.ord.begin()+i,s.ord.begin()+j+1);
++ s.refresh(i,j),s.G+=d.g,s.E+=d.e,s.C+=d.c,no=nx;
++ return true;
++}
++
+@@ -1204,0 +1240,365 @@
++
++
++vi double_bridge_kick(const State& base,Rng& rng){
++ if(n<8)return {};
++ vector<pair<int,int>> segs;
++ int pn=0;for(int a=0;a<n;++a)pn+=lo[a]==hi[a];
++ if(pn>0){
++  int l=0;
++  for(int i=0;i<n;++i){
++   if(lo[base.ord[i]]==hi[base.ord[i]]){if(i-l>=6)segs.push_back({l,i-1});l=i+1;}
++  }
++  if(n-l>=6)segs.push_back({l,n-1});
++  if(segs.empty())return {};
++ }else segs.push_back({0,n-1});
++ for(int tr=0;tr<40;++tr){
++  auto sg=segs[rng.below(int(segs.size()))];
++  int sl=sg.first,sw=sg.second-sl+1;
++  int p[4];
++  if(!drag_on&&all_full){for(int i=0;i<4;++i)p[i]=sl+rng.below(sw-1);}
++  else{
++   int maxsp=min(sw-1,10+rng.below(min(max(1,sw-10),40)));
++   int st=sl+rng.below(max(1,sw-maxsp));
++   for(int i=0;i<4;++i)p[i]=st+rng.below(maxsp);
++  }
++  sort(p,p+4);
++  if(p[0]==p[1]||p[1]==p[2]||p[2]==p[3])continue;
++  int a=p[0],b=p[1],c=p[2],d=p[3];
++  vi cand;cand.reserve(n);
++  auto app=[&](int l,int r){for(int t=l;t<=r;++t)cand.push_back(base.ord[t]);};
++  int mode=rng.below(3);
++  if(mode==0){app(0,a);app(c+1,d);app(b+1,c);app(a+1,b);app(d+1,n-1);}
++  else if(mode==1){app(0,a);app(b+1,c);app(c+1,d);app(a+1,b);app(d+1,n-1);}
++  else{app(0,a);app(c+1,d);app(a+1,b);app(b+1,c);app(d+1,n-1);}
++  if(order_ok(cand,lo,hi,false))return cand;
++ }
++ return {};
++}
++
++vi ruin_recreate_kick(const State& base,Rng& rng,int K,double noise){
++ K=min(K,n/3);if(K<2)return {};
++ vc rem(n,0);vi cand;
++ for(int a=0;a<n;++a)if(lo[a]<hi[a])cand.push_back(a);
++ if(int(cand.size())<K)K=int(cand.size());
++ if(K<2)return {};
++ vi removed;
++ int mode=rng.below(3);
++ if(mode==0&&pen.size()==size_t(n)*n&&av.size()==size_t(n)*n){
++  vector<pair<double,int>> reg;
++  for(int t=0;t+1<n;++t){
++   int u=base.ord[t],v=base.ord[t+1];
++   double rg=max(outb[u],inb[v])-av[u*n+v];
++   if(lo[u]<hi[u])reg.push_back({rg+noise*double(rng.below(1000))/1000.0,u});
++   if(lo[v]<hi[v])reg.push_back({rg+noise*double(rng.below(1000))/1000.0,v});
++  }
++  sort(reg.begin(),reg.end(),[](const auto& x,const auto& y){return x.first>y.first;});
++  for(auto& pr:reg){if(int(removed.size())>=K)break;if(!rem[pr.second])rem[pr.second]=1,removed.push_back(pr.second);}
++ }else if(mode==1){
++  int st=rng.below(n),got=0;
++  for(int d=0;d<n&&got<K;++d){int a=base.ord[(st+d)%n];if(lo[a]<hi[a]&&!rem[a])rem[a]=1,removed.push_back(a),++got;}
++ }
++ while(int(removed.size())<K){int a=cand[rng.below(int(cand.size()))];if(!rem[a])rem[a]=1,removed.push_back(a);}
++ vi cur;cur.reserve(n);
++ for(int a:base.ord)if(!rem[a])cur.push_back(a);
++ vi indeg(n,0),topo;topo.reserve(removed.size());vc used(n,0);
++ for(int a:removed)for(int b:removed)if(a!=b&&has(rset,a,b))++indeg[b];
++ while(topo.size()<removed.size()){
++  vi ready;for(int a:removed)if(!used[a]&&indeg[a]==0)ready.push_back(a);
++  if(ready.empty())return {};
++  int pick=ready[rng.below(int(ready.size()))];
++  used[pick]=1,topo.push_back(pick);
++  for(int b:removed)if(!used[b]&&has(rset,pick,b))--indeg[b];
++ }
++ double iq=1.0/max(double(Q_SUM+base.G),1e-9),ib=1.0/double(B),ns=noise*50000.0*iq;
++ int rem_left=int(topo.size());vl po,pp;vi pos(n,-1);
++ for(int x:topo){
++  --rem_left;int m=int(cur.size());
++  po.resize(m+1),pp.resize(m+1);po[0]=pp[0]=0;
++  for(int i=0;i<m;++i){int y=cur[i];pos[y]=i;po[i+1]=po[i]+O[y],pp[i+1]=pp[i]+pin[y];}
++  int pmin=0,pmax=m;
++  for(int u:pred[x])if(pos[u]>=0)pmin=max(pmin,pos[u]+1);
++  for(int v:succ[x])if(pos[v]>=0)pmax=min(pmax,pos[v]);
++  if(!all_full){
++   pmin=max(pmin,max(0,lo[x]-rem_left)),pmax=min(pmax,min(m,hi[x]));
++   for(int q=0;q<m;++q){int y=cur[q];if(q<lo[y]&&lo[y]-q>rem_left)pmax=min(pmax,q);if(q+1>hi[y])pmin=max(pmin,q+1);}
++  }
++  if(pmin>pmax)return {};
++  int bp=-1;double bs=NINF;
++  for(int p=pmin;p<=pmax;++p){
++   ll dg=0,de=0;
++   if(p>0)dg+=sv(cur[p-1]*n+x),de+=rv(cur[p-1]*n+x);
++   if(p<m)dg+=sv(x*n+cur[p]),de+=rv(x*n+cur[p]);
++   if(p>0&&p<m)dg-=sv(cur[p-1]*n+cur[p]),de-=rv(cur[p-1]*n+cur[p]);
++   ll dc=pin[x]*(L0+po[p])+O[x]*(pp[m]-pp[p]);
++   double sc=double(dg)*iq-2e-6*double(de)-double(dc)*ib;
++   if(ns>0)sc+=ns*double(rng.below(10000))/10000.0;
++   if(sc>bs)bs=sc,bp=p;
++  }
++  cur.insert(cur.begin()+bp,x);
++  for(int y:cur)pos[y]=-1;
++ }
++ return order_ok(cur,lo,hi,false)?cur:vi{};
++}
++
++vi block_dp_xover(const vi& A,const vi& Bo,double ib,double iq){
++ vi cuts;cuts.push_back(-1);vi cnt(n,0);int nz=0;
++ for(int i=0;i<n;++i){
++  int a=A[i],b=Bo[i];
++  if(cnt[a]==0)++nz;
++  if(++cnt[a]==0)--nz;
++  if(cnt[b]==0)++nz;
++  if(--cnt[b]==0)--nz;
++  if(nz==0)cuts.push_back(i);
++ }
++ int nb=int(cuts.size())-1;if(nb<2)return {};
++ vi la(nb),ra(nb),lb(nb),rb(nb);vd sa(nb),sb(nb);
++ for(int k=0;k<nb;++k){
++  int l=cuts[k]+1,r=cuts[k+1];
++  la[k]=A[l],ra[k]=A[r],lb[k]=Bo[l],rb[k]=Bo[r];
++  ll ga=0,ea=0,ca0=0,oa=0,gb=0,eb=0,cb0=0,ob=0;
++  for(int t=l;t<=r;++t){
++   int x=A[t],y=Bo[t];
++   if(t>l)ga+=sv(A[t-1]*n+x),ea+=rv(A[t-1]*n+x),gb+=sv(Bo[t-1]*n+y),eb+=rv(Bo[t-1]*n+y);
++   ca0+=pin[x]*oa,oa+=O[x];cb0+=pin[y]*ob,ob+=O[y];
++  }
++  sa[k]=double(ga)*iq-2e-6*double(ea)-double(ca0)*ib;
++  sb[k]=double(gb)*iq-2e-6*double(eb)-double(cb0)*ib;
++ }
++ vd dp0(nb),dp1(nb);vi pr0(nb,0),pr1(nb,0);
++ dp0[0]=sa[0],dp1[0]=sb[0];
++ auto tr=[&](int u,int v){return double(sv(u*n+v))*iq-2e-6*double(rv(u*n+v));};
++ for(int k=1;k<nb;++k){
++  double a0=dp0[k-1]+tr(ra[k-1],la[k]),a1=dp1[k-1]+tr(rb[k-1],la[k]);
++  if(a0>=a1)dp0[k]=a0+sa[k],pr0[k]=0;else dp0[k]=a1+sa[k],pr0[k]=1;
++  double b0=dp0[k-1]+tr(ra[k-1],lb[k]),b1=dp1[k-1]+tr(rb[k-1],lb[k]);
++  if(b0>=b1)dp1[k]=b0+sb[k],pr1[k]=0;else dp1[k]=b1+sb[k],pr1[k]=1;
++ }
++ vi ch(nb);ch[nb-1]=dp1[nb-1]>dp0[nb-1]?1:0;
++ for(int k=nb-1;k>=1;--k)ch[k-1]=ch[k]?pr1[k]:pr0[k];
++ bool allA=true,allB=true;for(int x:ch){allA&=x==0;allB&=x==1;}
++ if(allA||allB)return {};
++ vi res;res.reserve(n);
++ for(int k=0;k<nb;++k){const vi& s0=ch[k]?Bo:A;for(int t=cuts[k]+1;t<=cuts[k+1];++t)res.push_back(s0[t]);}
++ return res;
++}
++
++
++vi topo_prefix_xover(const vi& A,const vi& Bo){
++ vc inA(n,0);
++ int best_ok=0;vi best_c;double bv=NINF;
++ int steps=min(n-2,24);
++ for(int dir=0;dir<2;++dir){
++  const vi& P=dir?Bo:A;
++  const vi& Q=dir?A:Bo;
++  for(int s0=1;s0<=steps;++s0){
++   int cut=int(ll(s0)*(n-2)/(steps+1));
++   if(cut<1||cut>=n-1)continue;
++   fill(inA.begin(),inA.end(),0);
++   vi c;c.reserve(n);
++   bool ok=true;
++   for(int i=0;i<=cut;++i){int x=P[i];inA[x]=1;c.push_back(x);}
++   for(int x:Q)if(!inA[x]){
++    int p=int(c.size());
++    if(!all_full&&(p<lo[x]||p>hi[x])){ok=false;break;}
++    c.push_back(x);
++   }
++   if(!ok||!order_ok(c,lo,hi,false))continue;
++   State st;st.build(c);
++   if(st.C<=B){
++    double v=val_of(st.G,st.E,st.C);
++    if(!best_ok||v>bv)best_ok=1,bv=v,best_c=std::move(c);
++   }
++  }
++ }
++ return best_c;
++}
++
++vi anneal_pt(const vi& start,double until,double hot,bool ucf,bool usl){
++
++ constexpr int R=2;
++ State st[R];
++ for(int r=0;r<R;++r)st[r].build(start);
++ vi best=start;
++ if(n<3){
++  if(n==2&&sw_ok(st[0],0,1)){Delta d=sw_d(st[0],0,1);if(st[0].C+d.c<=B&&val_of(st[0].G+d.g,st[0].E+d.e,st[0].C+d.c)>val_of(st[0].G,st[0].E,st[0].C))swap(best[0],best[1]);}
++  return best;
++ }
++ Rng rng;vd lu(1<<16);for(int k=0;k<(1<<16);++k)lu[k]=log((k+0.5)/65536.0);
++ LS=min(LS,n-1);if(pen.size()!=size_t(n)*n)build_penalty();
++ weight=1.0;build_lists_pos(st[0],ucf);
++ double bg=elapsed(),sp=max(until-bg,1e-3),lstep=sp<0.5?0.15:0.03,nxl=lstep,nxk=bg+0.20;int kstep=0;
++ double ib=1.0/double(B),sc=0;int sm=0;
++ double iq0=1.0/max(double(Q_SUM+st[0].G),1e-9);
++ for(int k=0;k<20000&&sm<2000;++k){
++  int f=rng.below(n),a,b;run_range(st[0],f,1,a,b);if(a==b)continue;
++  int to=a+rng.below(b-a);if(to>=f)++to;
++  Delta d=to>f?bk_d(st[0],f,f,to):bk_d(st[0],to,f-1,f);
++  sc+=fabs(double(d.g)*iq0-2e-6*double(d.e)-double(d.c)*ib),++sm;
++ }
++ sc=max(sc/max(sm,1),1e-12);
++ double th=hot*sc,tc=COLD*sc;
++ double cur[R],iq[R],T[R];
++ for(int r=0;r<R;++r){
++  cur[r]=val_of(st[r].G,st[r].E,st[r].C);
++  iq[r]=1.0/max(double(Q_SUM+st[r].G),1e-9);
++  T[r]=th*(r==0?1.0:0.25);
++ }
++ double bv=cur[0],lsh=LSH,csh=0.3,fnd[2]={0,0},cs=0,sl=bg;
++ ll tr[2]={0,0},dn[2]={0,0},ct[2]={0,0};int cev=CE;
++ auto save=[&](int ridx,int tp){double rl=cur[ridx]+(weight-1)*(double(st[ridx].C)/B);if(rl>bv)fnd[tp]+=rl-bv,bv=rl,best=st[ridx].ord;};
++ double nw=elapsed();
++ for(ll round=0;;++round){
++  nw=elapsed();double fr=(nw-bg)/sp;if(fr>=1)break;
++  {
++   if(ucf&&(fr<0.65||weight!=1)){
++    weight=1+clamp((0.65-fr)/0.45,0.0,1.0),ib=weight/B;
++    for(int r=0;r<R;++r)cur[r]=val_of(st[r].G,st[r].E,st[r].C);
++   }
++   double bt=th*pow(tc/th,usl?0.40*fr+0.60*pow(fr,12):fr);
++   for(int r=0;r<R;++r)T[r]=r==0?bt*3.0:bt;
++   if(fr>=nxl){
++    build_lists_pos(st[R-1],ucf),nxl+=lstep;
++    double bl=double(dn[1])/double(max<ll>(tr[1],1)),bp=double(dn[0])/double(max<ll>(tr[0],1));
++    if(bl+bp>0)lsh=0.5*lsh+0.5*min(90.0,max(5.0,100*bl/(bl+bp)));
++    tr[0]=tr[1]=dn[0]=dn[1]=0;
++    if(ct[1]){
++     double os=max(nw-sl-cs,1e-9);cs=max(cs,1e-9);
++     if(fnd[0]+fnd[1]>0){double bc=fnd[1]/cs,bo=fnd[0]/os;csh=0.5*csh+0.5*min(0.8,max(0.05,bc/(bc+bo)));}
++     cev=int(min(60000.0,1+(1-csh)/csh*(cs/double(ct[1])*double(max<ll>(ct[0],1))/os)));
++     fnd[0]=fnd[1]=cs=0,ct[0]=ct[1]=0,sl=nw;
++    }
++   }
++  }
++  for(int ri=0;ri<R;++ri){
++   State& s=st[ri];double tmp=T[ri];
++   for(int it=0;it<1024;++it){
++    u64 r=rng.next();int kd=int((r>>16)%100),i,j,k=-1,la=-1,lb=-1,lln=1;bool sr=false;
++    if(int((r>>30)%PE)==0){
++     if(pair_mv(s,rng.next(),ib,cur[ri]+tmp*lu[r&65535]))cur[ri]=val_of(s.G,s.E,s.C),iq[ri]=1.0/max(double(Q_SUM+s.G),1e-9),save(ri,0);
++     continue;
++    }
++    if(cev&&int((r>>48)%cev)==0){
++     double bf=elapsed();
++     if(chain_mv(s,rng.below(n-1),cur[ri]+tmp*lu[r&65535],ib))cur[ri]=val_of(s.G,s.E,s.C),iq[ri]=1.0/max(double(Q_SUM+s.G),1e-9),save(ri,1);
++     cs+=elapsed()-bf,++ct[1];continue;
++    }
++    ++ct[0];bool fl=kd<lsh;++tr[fl];
++    if(fl){
++     int a=rng.below(n);if(!ncnt[a])continue;
++     int b=nof[size_t(a)*LS+int(((r>>24)&255)*ncnt[a]>>8)],pa=s.pos[a],pb=s.pos[b];
++     if(pb==pa+1)continue;
++     int L=1+int((r>>32)%3),pk=int((r>>40)&255);la=a,lb=b,lln=L;
++     bool sd=(r>>34)&1,si=(r>>35)&1,wh=(r>>36)&1;
++     auto ld=[&](int x){return pcnt[x]?s.pos[pof[size_t(x)*LS+(pk*pcnt[x]>>8)]]:-9;};
++     auto fw=[&](int x){return ncnt[x]?s.pos[nof[size_t(x)*LS+(pk*ncnt[x]>>8)]]:-9;};
++     if(pb>pa){
++      if(si){i=pa+1,j=pb-1,k=!sd?pb+L-1:wh?ld(s.ord[i]):fw(s.ord[j])-1;if(k<pb||k>=n)continue;}
++      else{j=pa,k=pb-1,i=!sd?pa-L+1:wh?ld(s.ord[j+1])+1:fw(s.ord[k]);if(i<0||i>pa)continue;}
++     }else{
++      i=pb,k=pa;
++      if(!sd)j=si?pb+L-1:pa-L;else if(wh)j=i>0?fw(s.ord[i-1])-1:-1;else j=k+1<n?ld(s.ord[k+1]):-1;
++      if(j<pb||j>=pa)continue;
++     }
++     if(pb>pa+1&&((!drag_on&&all_full)||(!drag_on&&pb-pa<=24)||pb-pa<=10)&&((r>>37)&1)){
++      double nv=0;
++      if(try_rev(s,pa+1,pb,iq[ri],ib,tmp*lu[r&65535],cur[ri],nv)){++dn[1],cur[ri]=nv,iq[ri]=1.0/max(double(Q_SUM+s.G),1e-9),save(ri,0);continue;}
++     }
++     if(!all_full&&!bk_bits(s,i,j,k)){
++      double nv=0;if(try_xswap(s,la,lb,lln,ib,tmp*lu[r&65535],cur[ri],nv))++dn[1],cur[ri]=nv,iq[ri]=1.0/max(double(Q_SUM+s.G),1e-9),save(ri,0);
++      continue;
++     }
++    }else if((r>>44)%20==19){
++     int L;
++     if(!drag_on&&all_full&&((r>>32)&1))L=2+rng.below(min(n-1,n/2));
++     else if(!drag_on&&((r>>32)&1))L=2+rng.below(min(20,n-1));
++     else L=2+rng.below(min(7,n-1));
++     int rri=rng.below(n-L+1),rrj=rri+L-1;
++     double nv=0;
++     if(try_rev(s,rri,rrj,iq[ri],ib,tmp*lu[r&65535],cur[ri],nv))++dn[0],cur[ri]=nv,iq[ri]=1.0/max(double(Q_SUM+s.G),1e-9),save(ri,0);
++     continue;
++    }else if((r>>44)%10<3){
++     i=rng.below(n);int x=s.ord[i],f=lo[x],l=hi[x];
++     for(int p:pred[x])f=max(f,s.pos[p]+1);
++     for(int u:succ[x])l=min(l,s.pos[u]-1);
++     if((r>>32)&1)f=max(f,i-16),l=min(l,i+16);
++     if(f==l)continue;
++     j=f+rng.below(l-f);if(j>=i)++j;
++     if(lo[s.ord[j]]>i||hi[s.ord[j]]<i)continue;
++     if(i>j)swap(i,j);
++    }else{
++     int L=(r>>24)%10<7?1:2+int((r>>28)&1);if(L>=n)continue;
++     int f=rng.below(n-L+1);
++     if(L==1&&drag_on&&rng.below(100)<DS){
++      u64 q=rng.next();Delta d;int to=drag_best(s,f,q&1,iq[ri],ib,d);
++      if(to>=0){
++       if(s.C+d.c>B)continue;
++       double thr=tmp*lu[r&65535];
++       if(double(d.g)*iq[ri]-2e-6*double(d.e)-double(d.c)*ib<thr)continue;
++       double nx=val_of(s.G+d.g,s.E+d.e,s.C+d.c);
++       if(nx-cur[ri]<thr||!drag_ch(s,f,to,d))continue;
++       int a=min(f,to),b=max(f,to);copy(dseg.begin(),dseg.begin()+(b-a+1),s.ord.begin()+a);
++       s.refresh(a,b),s.G+=d.g,s.E+=d.e,s.C+=d.c,++dn[0],cur[ri]=nx,iq[ri]=1.0/max(double(Q_SUM+s.G),1e-9),save(ri,0);
++       continue;
++      }
++     }
++     int a,b;run_range(s,f,L,a,b);if((r>>32)&1)a=max(a,f-16),b=min(b,f+16);if(a==b)continue;
++     int to=a+rng.below(b-a);if(to>=f)++to;
++     if(to>f)i=f,j=f+L-1,k=to+L-1;else i=to,j=f-1,k=f+L-1;
++     sr=true;
++    }
++    ll c=k<0?sw_c(s,i,j):bk_c(s,i,j,k);if(s.C+c>B)continue;
++    Delta d=k<0?sw_d(s,i,j,c):bk_d(s,i,j,k,c);double thr=tmp*lu[r&65535];
++    if(double(d.g)*iq[ri]-2e-6*double(d.e)-double(d.c)*ib<thr)continue;
++    double nx=val_of(s.G+d.g,s.E+d.e,s.C+d.c);if(nx-cur[ri]<thr)continue;
++    if(k<0){if(!sw_ok(s,i,j))continue;swap(s.ord[i],s.ord[j]);s.refresh(i,j);}
++    else{
++     if(!sr&&!bk_ok(s,i,j,k)){
++      if(!all_full&&fl){double nv=0;if(try_xswap(s,la,lb,lln,ib,thr,cur[ri],nv))++dn[1],cur[ri]=nv,iq[ri]=1.0/max(double(Q_SUM+s.G),1e-9),save(ri,0);}
++      continue;
++     }
++     rotb(s.ord,i,j,k);s.refresh(i,k);
++    }
++    s.G+=d.g,s.E+=d.e,s.C+=d.c,++dn[fl],cur[ri]=nx,iq[ri]=1.0/max(double(Q_SUM+s.G),1e-9),save(ri,0);
++   }
++  }
++  if(fr>0.15&&fr<0.85&&nw>=nxk){
++   nxk=nw+(n<=200?0.18:0.28);++kstep;
++   vi kk;
++   if(kstep%3==0){
++    kk=block_dp_xover(st[0].ord,st[1].ord,ib,iq[1]);
++    if(kk.empty()||!order_ok(kk,lo,hi,false))kk=topo_prefix_xover(st[0].ord,st[1].ord);
++    if(!kk.empty()&&order_ok(kk,lo,hi,false)){
++     State ck;ck.build(kk);
++     if(ck.C<=B){
++      double cv=val_of(ck.G,ck.E,ck.C);
++      if(cv>bv){bv=cv,best=kk;}
++      if(cv>cur[1]){st[1]=std::move(ck),cur[1]=cv,iq[1]=1.0/max(double(Q_SUM+st[1].G),1e-9);}
++      else if(cv>cur[0]){st[0]=std::move(ck),cur[0]=cv,iq[0]=1.0/max(double(Q_SUM+st[0].G),1e-9);}
++     }
++    }
++   }else{
++    kk=(kstep&1)?ruin_recreate_kick(st[0],rng,min(max(10,n/10),28),0.15):double_bridge_kick(st[0],rng);
++    if(!kk.empty()){
++     State ck;ck.build(kk);
++     if(ck.C<=B){
++      double cv=val_of(ck.G,ck.E,ck.C);
++      st[0]=std::move(ck),cur[0]=cv,iq[0]=1.0/max(double(Q_SUM+st[0].G),1e-9);
++      if(cv>bv)bv=cv,best=st[0].ord;
++     }
++    }
++   }
++  }
++  int ph=int(round&1);
++  for(int r=ph;r+1<R;r+=2){
++   double dE=cur[r]-cur[r+1];
++   double arg=(1.0/T[r+1]-1.0/T[r])*dE;
++   if(dE>=0||arg>lu[rng.below(65536)]){
++    swap(st[r],st[r+1]);
++    swap(cur[r],cur[r+1]);
++    swap(iq[r],iq[r+1]);
++   }
++  }
++ }
++ weight=1;return best;
++}
++
+@@ -1207 +1607 @@
+- if(!pn||n<20)return anneal(start,until,hot,cf,slow);
++ if(!pn||n<20)return n<=200?anneal_pt(start,until,hot,cf,slow):anneal(start,until,hot,cf,slow);
+@@ -1209 +1609 @@
+- vi best=anneal(start,bg+0.80*sp,hot,cf,slow);if(elapsed()>=until)return best;
++ vi best=n<=200?anneal_pt(start,bg+0.80*sp,hot,cf,slow):anneal(start,bg+0.80*sp,hot,cf,slow);if(elapsed()>=until)return best;
+@@ -1256,0 +1657 @@
++ if(TIME_LIMIT>=1.0)TIME_LIMIT-=0.06;

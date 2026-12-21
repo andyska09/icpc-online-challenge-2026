@@ -1,0 +1,153 @@
+--- v74.cpp
++++ main.cpp
+@@ -1254,0 +1255,147 @@
++struct Rejoin{
++ struct Gap{short left,right,first;};
++ struct Twin{double d;int i,k;};
++ struct Arc{double d;int j;};
++ Gap g[501][501];
++ double join[501][501];
++ Arc top[501][16];
++ int count[501];
++ bool step(State& s,double stop,int width){
++  auto& o=s.ord;
++  double gw=1.0/max(1LL,Q_SUM+s.G),ib=1.0/B,unit=gw*100000+0.002;
++  double old=val_of(s.G,s.E,s.C),best=old+1e-13;
++  vi trial(n),res;
++  double half[501]={};
++  auto w=[&](int i,int j){
++   if(i==0||j==n)return 0.0;
++   int edge0=o[i-1]*n+o[j];
++   return arc_ok[edge0]?gw*sv(edge0)-2e-6*rv(edge0):NINF;
++  };
++  for(int i=1;i<n;++i)half[i]=0.5*w(i,i);
++  for(int i=0;i<=n;++i){
++   int l=n,r=n;
++   for(int j=i+1;j<=n;++j){
++    int a=o[j-1];l=min(l,j-1-lo[a]),r=min(r,hi[a]-j+1);
++    g[i][j].left=short(l),g[i][j].right=short(r);
++   }
++   int next=n;
++   for(int j=i-1;j>=0;--j){
++    for(int a:succ[o[j]])if(s.pos[a]>=i)next=min(next,s.pos[a]);
++    g[j][i].first=short(next);
++   }
++   Arc tmp[501];int k=0;
++   for(int j=0;j<=n;++j){
++    double d=join[i][j]=i==j?NINF:w(i,j)-half[i]-half[j];
++    if(d>-0.4*unit)tmp[k++]={d,j};
++   }
++   int m=count[i]=min(k,width);
++   partial_sort(tmp,tmp+m,tmp+k,[](const Arc& x,const Arc& y){return x.d>y.d;});
++   copy(tmp,tmp+m,top[i]);
++  }
++  auto accept=[&](){
++   if(!order_ok(trial,lo,hi,false))return;
++   double v=pts_of(trial);
++   if(v>best)best=v,res=trial;
++  };
++  for(int i=0;i<n;++i){
++   if(!(i&15)&&elapsed()>=stop)break;
++   for(int j=i+1;j<n;++j){
++    double d=join[i][j];
++    if(d<=-1e200)continue;
++    int mx=min(int(g[i][j].first),j+g[i][j].right);
++    for(int k=j+1;k<=mx;++k){
++     if(g[j][k].left<j-i)break;
++     double gain=d+join[j][k]+join[k][i];
++     ll c=bk_c(s,i,j-1,k-1);
++     if(gain-c*ib<=best-old||s.C+c>B)continue;
++     trial=o;rotate(trial.begin()+i,trial.begin()+j,trial.begin()+k);
++     accept();
++    }
++   }
++  }
++  vector<Twin> pairs;
++  for(int i=0;i<n;++i)for(int k=i+2;k<=n;++k){
++   double d=join[i][k]+join[k][i];
++   if(d>-0.55*unit)pairs.push_back({d,i,k});
++  }
++  int m=min(4000,int(pairs.size()));
++  partial_sort(pairs.begin(),pairs.begin()+m,pairs.end(),[](auto& a,auto& b){return a.d>b.d;});
++  for(int x=0;x<m;++x){
++   if(!(x&31)&&elapsed()>=stop)break;
++   for(int y=x+1;y<m;++y){
++    double gain=pairs[x].d+pairs[y].d;
++    if(gain<-0.21*unit)break;
++    int i=pairs[x].i,k=pairs[x].k,j=pairs[y].i,l=pairs[y].k;
++    if(i>j)swap(i,j),swap(k,l);
++    if(i>=j||j>=k||k>=l)continue;
++    int dx=l-j,dy=k-i;
++    if(g[i][j].right<dx||g[k][l].left<dy||g[i][j].first<l||g[j][k].first<l)continue;
++    if(g[j][k].right<dx-dy||g[j][k].left<dy-dx)continue;
++    ll c=(s.po[l]-s.po[j])*(s.pp[k]-s.pp[i])-(s.po[k]-s.po[i])*(s.pp[l]-s.pp[j]);
++    if(gain-c*ib<=best-old||s.C+c>B)continue;
++    trial=o;
++    int t=i;
++    for(int a=k;a<l;++a)trial[t++]=o[a];
++    for(int a=j;a<k;++a)trial[t++]=o[a];
++    for(int a=i;a<j;++a)trial[t++]=o[a];
++    accept();
++   }
++  }
++  int cut[6]={};
++  double tol=0.018*unit;
++  auto finish=[&](double gain){
++   if(gain<-5*tol)return;
++   int ord[5]={0,1,2,3,4};
++   for(int a=1;a<5;++a)for(int b=a;b>0&&cut[ord[b]]<cut[ord[b-1]];--b)swap(ord[b],ord[b-1]);
++   int next[5],start[4],end[4];
++   for(int a=0;a<4;++a)next[ord[a]]=ord[a+1];
++   int i=ord[0],pos=cut[i];
++   ll os=0,c=0;
++   for(int a=0;a<4;++a){
++    int z=(i+1)%5;
++    if(z==ord[4])return;
++    i=next[z];
++    int l=start[a]=cut[z],r=end[a]=cut[i],shift=pos-l;
++    if(g[l][r].right<shift||g[l][r].left<-shift)return;
++    c+=(s.po[cut[ord[0]]]+os-s.po[l])*(s.pp[r]-s.pp[l]);
++    os+=s.po[r]-s.po[l],pos+=r-l;
++   }
++   if((i+1)%5!=ord[4]||gain-c*ib<=best-old||s.C+c>B)return;
++   trial=o;int t=cut[ord[0]];
++   for(int a=0;a<4;++a)for(int q=start[a];q<end[a];++q)trial[t++]=o[q];
++   accept();
++  };
++  auto walk=[&](auto&& self,int depth,double d)->void{
++   int u=cut[depth-1];
++   for(int p=0;p<count[u];++p){
++    auto a=top[u][p];
++    double v=d+a.d;
++    if(v+depth*tol<0)break;
++    bool seen=false;
++    for(int j=0;j<depth-1;++j)if(a.j==cut[j])seen=true;
++    if(seen)continue;
++    cut[depth]=a.j;
++    if(depth==4)finish(v+join[a.j][cut[0]]);
++    else self(self,depth+1,v);
++   }
++  };
++  for(int a=0;a<=n&&elapsed()<stop;++a)cut[0]=a,walk(walk,1,0.0);
++  if(res.empty())return false;
++  s.build(res);
++  return true;
++ }
++};
++
++vi cuts(vi ord,double end){
++ if(n<6||elapsed()>=end)return ord;
++ static Rejoin r;
++ State s;s.build(ord);
++ for(int width=8;elapsed()<end;){
++  if(!r.step(s,end,width)){
++   if(width>=16)break;
++   width=16;
++  }
++ }
++ return s.ord;
++}
++
+@@ -1273 +1420 @@
+-  if(slow)ord=improve(std::move(ord),end);
++  if(slow)ord=improve(cuts(std::move(ord),elapsed()+0.55*max(0.0,end-elapsed())),end);

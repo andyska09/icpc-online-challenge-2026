@@ -1,0 +1,68 @@
+--- v74.cpp
++++ main.cpp
+@@ -1204,0 +1205,58 @@
++vi four(vi ord,double until){
++ int m=n+1;
++ vd gain(m*m);
++ vector<int16_t> low(m*m),high(m*m),cap(m*m);
++ State s;
++ vi out;
++ while(elapsed()<until){
++  s.build(ord);
++  double iq=1.0/max(1.0,double(Q_SUM+s.G)),ib=1.0/B,best=val_of(s.G,s.E,s.C),delta=1e-13;
++  auto aw=[&](int i,int j){
++   if(!i||j==n)return 0.0;
++   int e=ord[i-1]*n+ord[j];
++   return iq*sv(e)-2e-6*rv(e);
++  };
++  vi ranked;
++  for(int j=0;j<=n;++j){
++   int l=n,h=n,c=n;
++   for(int i=j-1;i>=0;--i){
++    int u=ord[i];
++    l=min(l,i-lo[u]),h=min(h,hi[u]-i);
++    for(int v:succ[u])if(s.pos[v]>=j)c=min(c,s.pos[v]);
++    int id=i*m+j;
++    low[id]=l,high[id]=h,cap[id]=c;
++    if(j==i+1)continue;
++    double g=aw(i,j)+aw(j,i)-aw(i,i)-aw(j,j);
++    gain[id]=g;
++    if(j<n&&j-i<=j-lo[ord[j]]&&hi[u]-i>1)ranked.push_back(id);
++   }
++  }
++  sort(ranked.begin(),ranked.end(),[&](int a,int b){return gain[a]>gain[b];});
++  int turns=0;
++  bool found=false;
++  for(int id:ranked){
++   if(!(turns++&127)&&elapsed()>=until)break;
++   int i=id/m,k=id%m,ab=k-i;
++   int r=k+1;while(r<n&&low[k*m+r+1]>=ab)++r;
++   double d=gain[id];ll o=s.po[k]-s.po[i],p=s.pp[k]-s.pp[i];
++   for(int j=max(i+1,k+1-(hi[ord[i]]-i));j<k;++j){
++    int a=i*m+j,b=j*m+k;
++    int llow=max(k+1,j+ab-low[b]);
++    int lhi=min({r,int(cap[a]),int(cap[b]),j+high[a],j+ab+high[b]});
++    for(int l=llow;l<=lhi;++l){
++     ll dc=(s.po[l]-s.po[j])*p-(s.pp[l]-s.pp[j])*o;
++     if(d+gain[j*m+l]-ib*dc<=delta||s.C+dc>B)continue;
++     vi to=ord;
++     auto at=copy(ord.begin()+k,ord.begin()+l,to.begin()+i);
++     at=copy(ord.begin()+j,ord.begin()+k,at);
++     copy(ord.begin()+i,ord.begin()+j,at);
++     double real=pts_of(to)-best;
++     if(real>delta&&order_ok(to,lo,hi,false))delta=real,out=std::move(to),found=true;
++    }
++   }
++  }
++  if(!found)break;
++  ord=std::move(out);
++ }
++ return ord;
++}
+@@ -1273 +1331,5 @@
+-  if(slow)ord=improve(std::move(ord),end);
++  if(slow){
++   int pn=0;for(int a=0;a<n;++a)pn+=lo[a]==hi[a];
++   if(!pn&&n>=20)ord=four(std::move(ord),elapsed()+0.3*max(0.0,end-elapsed()));
++   ord=improve(std::move(ord),end);
++  }
