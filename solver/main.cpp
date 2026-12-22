@@ -99,7 +99,7 @@ vi lo,hi,glo,ghi;
 vector<u64> rset,fset;
 double weight=1;
 bool cf=false,slow=false,drag_on=false,all_full=false,rlist=false;
-vd pen,outb,inb,av,ab;
+vd pen,outb,inb;vector<float> av;
 vi nof,pof,ncnt,pcnt,slo,shi,dseg;
 vc din;
 
@@ -290,33 +290,38 @@ void rotb(vi& ord,int i,int j,int k){
 }
 
 struct State{
- vi ord,pos;vl po,pp;
+ vi ord,pos;vl po,pp;vector<uint32_t> esr;
  vector<u64> slo[MAX_RUN],shi[MAX_RUN];
  u64 alo[MAX_RUN]={},ahi[MAX_RUN]={};
  ll G=0,E=0,C=0;
  void build(const vi& o){
-  ord=o,pos.assign(n,0),po.assign(n+1,0),pp.assign(n+1,0);
+  ord=o,pos.assign(n,0),po.assign(n+1,0),pp.assign(n+1,0),esr.assign(n,0);
   for(int s=0;s<MAX_RUN;++s)slo[s].assign(n/64+1,0),shi[s].assign(n/64+1,0),alo[s]=ahi[s]=0;
   G=E=0,C=cost_of(o);
-  for(int k=0;k+1<n;++k)G+=sv(o[k]*n+o[k+1]),E+=rv(o[k]*n+o[k+1]);
+  for(int k=0;k+1<n;++k){uint32_t u=SR[size_t(o[k])*n+o[k+1]];esr[k]=u,G+=u&0x1FFFF,E+=u>>17;}
   refresh(0,n-1);
  }
  void refresh(int f,int t){
+  const int* o=ord.data();int* ps=pos.data();ll* po0=po.data();ll* pp0=pp.data();
   for(int w=f>>6;w<=t>>6;++w){
    int a0=max(f,w*64),a1=min(t,w*64+63);
-   u64 lw[MAX_RUN]={},hw[MAX_RUN]={};
+   u64 l0=0,l1=0,l2=0,h0=0,h1=0,h2=0;
    for(int k=a0;k<=a1;++k){
-    int a=ord[k],bl=k-lo[a],ab=hi[a]-k;
-    pos[a]=k,po[k+1]=po[k]+O[a],pp[k+1]=pp[k]+pin[a];
-    for(int s=0;s<MAX_RUN;++s)lw[s]|=u64(bl<=s)<<(k&63),hw[s]|=u64(ab<=s)<<(k&63);
+    int a=o[k],bl=k-lo[a],ab=hi[a]-k;u64 bt=1ULL<<(k&63);
+    ps[a]=k,po0[k+1]=po0[k]+O[a],pp0[k+1]=pp0[k]+pin[a];
+    if(bl<=2){l2|=bt;if(bl<=1){l1|=bt;if(bl<=0)l0|=bt;}}
+    if(ab<=2){h2|=bt;if(ab<=1){h1|=bt;if(ab<=0)h0|=bt;}}
    }
-   u64 sp=~0ULL>>(63-(a1-a0))<<(a0&63);
+   u64 sp=~0ULL>>(63-(a1-a0))<<(a0&63),wm=1ULL<<w;
+   u64 lw[3]={l0,l1,l2},hw[3]={h0,h1,h2};
    for(int s=0;s<MAX_RUN;++s){
     slo[s][w]=(slo[s][w]&~sp)|lw[s],shi[s][w]=(shi[s][w]&~sp)|hw[s];
-    alo[s]=(alo[s]&~(1ULL<<w))|u64(slo[s][w]!=0)<<w;
-    ahi[s]=(ahi[s]&~(1ULL<<w))|u64(shi[s][w]!=0)<<w;
+    alo[s]=(alo[s]&~wm)|(slo[s][w]?wm:0);
+    ahi[s]=(ahi[s]&~wm)|(shi[s][w]?wm:0);
    }
   }
+  int e0=max(0,f-1),e1=min(n-2,t);
+  for(int k=e0;k<=e1;++k)esr[k]=SR[size_t(o[k])*n+o[k+1]];
  }
  int nxt(const vector<u64>& bits,u64 any,int f)const{
   if(f>=n)return n;
@@ -336,9 +341,10 @@ struct Delta{ll g,e,c;};
 
 inline bool swb_ok(const State& s,int i,int j,int L){
  if(i<0||L<1||i+L>j||j+L>n)return false;
- for(int t=0;t<L;++t)if(j+t>hi[s.ord[i+t]]||i+t<lo[s.ord[j+t]])return false;
- for(int t=0;t<L;++t)for(int u:succ[s.ord[i+t]])if(s.pos[u]>=i+L&&s.pos[u]<j+L)return false;
- for(int t=0;t<L;++t)for(int u:pred[s.ord[j+t]])if(s.pos[u]>=i&&s.pos[u]<j)return false;
+ const int* o=s.ord.data();const int* ps=s.pos.data();
+ for(int t=0;t<L;++t)if(j+t>hi[o[i+t]]||i+t<lo[o[j+t]])return false;
+ for(int t=0;t<L;++t){int x=o[i+t],ea=cs_off[x],eb=cs_off[x+1];for(int q=ea;q<eb;++q){int hp=ps[cs_adj[q]];if(hp>=i+L&&hp<j+L)return false;}}
+ for(int t=0;t<L;++t){int x=o[j+t],ea=cp_off[x],eb=cp_off[x+1];for(int q=ea;q<eb;++q){int hp=ps[cp_adj[q]];if(hp>=i&&hp<j)return false;}}
  return true;
 }
 inline ll swb_c(const State& s,int i,int j,int L){
@@ -347,16 +353,25 @@ inline ll swb_c(const State& s,int i,int j,int L){
  return (xp-yp)*mo+(yo-xo)*mp+yo*xp-xo*yp;
 }
 inline Delta swb_d(const State& s,int i,int j,int L,ll c){
- const int* o=s.ord.data();
+ const int* o=s.ord.data();const uint32_t* sr=SR.data();const uint32_t* er=s.esr.data();
  int x0=o[i],x1=o[i+L-1],y0=o[j],y1=o[j+L-1];ll g=0,e=0;
- auto a=[&](int u,int v,int sg){g+=sg*sv(u*n+v),e+=sg*rv(u*n+v);};
- if(i>0)a(o[i-1],x0,-1),a(o[i-1],y0,1);
- if(j+L<n)a(y1,o[j+L],-1),a(x1,o[j+L],1);
- if(j==i+L)a(x1,y0,-1),a(y1,x0,1);
- else a(x1,o[i+L],-1),a(y1,o[i+L],1),a(o[j-1],y0,-1),a(o[j-1],x0,1);
+ auto ad=[&](uint32_t u){g+=ll(u&0x1FFFF),e+=ll(u>>17);};
+ auto sb=[&](uint32_t u){g-=ll(u&0x1FFFF),e-=ll(u>>17);};
+ if(i>0)sb(er[i-1]),ad(sr[size_t(o[i-1])*n+y0]);
+ if(j+L<n)sb(er[j+L-1]),ad(sr[size_t(x1)*n+o[j+L]]);
+ if(j==i+L)sb(er[i+L-1]),ad(sr[size_t(y1)*n+x0]);
+ else sb(er[i+L-1]),ad(sr[size_t(y1)*n+o[i+L]]),sb(er[j-1]),ad(sr[size_t(o[j-1])*n+x0]);
  return {g,e,c};
 }
-inline bool sw_ok(const State& s,int i,int j){return swb_ok(s,i,j,1);}
+inline bool sw_ok(const State& s,int i,int j){
+ if(i<0||i>=j||j>=n)return false;
+ const int* o=s.ord.data();int x=o[i],y=o[j];
+ if(j>hi[x]||i<lo[y])return false;
+ const int* ps=s.pos.data();
+ for(int q=cs_off[x],eb=cs_off[x+1];q<eb;++q)if(ps[cs_adj[q]]<=j)return false;
+ for(int q=cp_off[y],eb=cp_off[y+1];q<eb;++q)if(ps[cp_adj[q]]>=i)return false;
+ return true;
+}
 inline ll sw_c(const State& s,int i,int j){return swb_c(s,i,j,1);}
 inline Delta sw_d(const State& s,int i,int j,ll c){return swb_d(s,i,j,1,c);}
 inline Delta sw_d(const State& s,int i,int j){return swb_d(s,i,j,1,swb_c(s,i,j,1));}
@@ -366,28 +381,39 @@ inline ll bk_c(const State& s,int i,int j,int k){
  return xp*yo-xo*yp;
 }
 inline Delta bk_d(const State& s,int i,int j,int k,ll c){
- const int* o=s.ord.data();
+ const int* o=s.ord.data();const uint32_t* sr=SR.data();const uint32_t* er=s.esr.data();
  int x0=o[i],x1=o[j],y0=o[j+1],y1=o[k];
- ll g=sv(y1*n+x0)-sv(x1*n+y0),e=rv(y1*n+x0)-rv(x1*n+y0);
- if(i>0){int p=o[i-1];g+=sv(p*n+y0)-sv(p*n+x0),e+=rv(p*n+y0)-rv(p*n+x0);}
- if(k+1<n){int q=o[k+1];g+=sv(x1*n+q)-sv(y1*n+q),e+=rv(x1*n+q)-rv(y1*n+q);}
+ uint32_t u1=sr[size_t(y1)*n+x0],v1=er[j];
+ ll g=ll(u1&0x1FFFF)-ll(v1&0x1FFFF),e=ll(u1>>17)-ll(v1>>17);
+ if(i>0){uint32_t u=sr[size_t(o[i-1])*n+y0],v=er[i-1];g+=ll(u&0x1FFFF)-ll(v&0x1FFFF),e+=ll(u>>17)-ll(v>>17);}
+ if(k+1<n){uint32_t u=sr[size_t(x1)*n+o[k+1]],v=er[k];g+=ll(u&0x1FFFF)-ll(v&0x1FFFF),e+=ll(u>>17)-ll(v>>17);}
  return {g,e,c};
 }
 inline Delta bk_d(const State& s,int i,int j,int k){return bk_d(s,i,j,k,bk_c(s,i,j,k));}
+inline bool any_bit(const u64* b,int l,int r){
+ int wl=l>>6,wr=r>>6;u64 ml=~0ULL<<(l&63),mr=~0ULL>>(63-(r&63));
+ if(wl==wr)return (b[wl]&ml&mr)!=0;
+ if((b[wl]&ml)||(b[wr]&mr))return true;
+ for(int w=wl+1;w<wr;++w)if(b[w])return true;
+ return false;
+}
 inline bool bk_bits(const State& s,int i,int j,int k){
  int lx=j-i+1,ly=k-j;
- return !(ly<=MAX_RUN&&s.nxt(s.shi[ly-1],s.ahi[ly-1],i)<=j)&&!(lx<=MAX_RUN&&s.nxt(s.slo[lx-1],s.alo[lx-1],j+1)<=k);
+ return !(ly<=MAX_RUN&&any_bit(s.shi[ly-1].data(),i,j))&&!(lx<=MAX_RUN&&any_bit(s.slo[lx-1].data(),j+1,k));
 }
-bool bk_ok(const State& s,int i,int j,int k){
- int lx=j-i+1,ly=k-j;
- if(ly<=MAX_RUN){if(s.nxt(s.shi[ly-1],s.ahi[ly-1],i)<=j)return false;}
- else for(int t=i;t<=j;++t)if(t+ly>hi[s.ord[t]])return false;
- if(lx<=MAX_RUN){if(s.nxt(s.slo[lx-1],s.alo[lx-1],j+1)<=k)return false;}
- else for(int t=j+1;t<=k;++t)if(t-lx<lo[s.ord[t]])return false;
- const int* o=s.ord.data();const int* ps=s.pos.data();
+inline bool bk_dag_ok(const State& s,int i,int j,int k){
+ int lx=j-i+1,ly=k-j;const int* o=s.ord.data();
+ if(!all_full){
+  if(ly>MAX_RUN)for(int t=i;t<=j;++t)if(t+ly>hi[o[t]])return false;
+  if(lx>MAX_RUN)for(int t=j+1;t<=k;++t)if(t-lx<lo[o[t]])return false;
+ }
+ const int* ps=s.pos.data();
  if(lx<=ly){for(int t=i;t<=j;++t){int x=o[t],ea=cs_off[x],eb=cs_off[x+1];for(int q=ea;q<eb;++q){int hp=ps[cs_adj[q]];if(hp>j&&hp<=k)return false;}}}
  else{for(int t=j+1;t<=k;++t){int x=o[t],ea=cp_off[x],eb=cp_off[x+1];for(int q=ea;q<eb;++q){int hp=ps[cp_adj[q]];if(hp>=i&&hp<=j)return false;}}}
  return true;
+}
+bool bk_ok(const State& s,int i,int j,int k){
+ return (all_full||bk_bits(s,i,j,k))&&bk_dag_ok(s,i,j,k);
 }
 
 struct Placement{int pos=-1;ll c=0,g=0,e=0;};
@@ -582,75 +608,82 @@ inline bool reachable(const State& s,int a,int b){
 
 void build_lists_pos(const State& s,bool um){
  double gw=1.0/max(double(Q_SUM+s.G),1e-9),un=weight/double(B);
- av.resize(size_t(n)*n),ab.resize(size_t(n)*n);
+ av.resize(size_t(n)*n);
+ static vd left,right,nv,pv;
+ if(int(left.size())<n)left.resize(n),right.resize(n);
+ if(weak_links){
+  fill(left.begin(),left.begin()+n,0.0);
+  fill(right.begin(),right.begin()+n,0.0);
+  for(int j=0;j+1<n;++j){
+   int a=s.ord[j],b=s.ord[j+1];uint32_t u=s.esr[j];
+   right[a]=left[b]=double(u&0x1FFFF)*gw-2e-6*double(u>>17);
+  }
+ }
+ outb.assign(n,NINF),inb.assign(n,NINF);
+ nof.assign(size_t(n)*LS,0),pof.assign(size_t(n)*LS,0);
+ ncnt.assign(n,0),pcnt.assign(n,0),slo.resize(n),shi.resize(n);
+ nv.assign(size_t(n)*LS,NINF),pv.assign(size_t(n)*LS,NINF);
+ for(int x=0;rlist&&x<n;++x)run_range(s,s.pos[x],1,slo[x],shi[x]);
  const int* pos=s.pos.data();const ll* po=s.po.data();const ll* pp=s.pp.data();
+ const uint32_t* sr=SR.data();const double* p0=pen.data();
+ auto* avd=av.data();double* ob=outb.data();double* ib0=inb.data();
+ int* no=nof.data();int* po0=pof.data();int* nc=ncnt.data();int* pc=pcnt.data();
+ double* nvd=nv.data();double* pvd=pv.data();
+ const double* lfd=left.data();const double* rgd=right.data();
+ const int ls=LS;const bool wl=weak_links,rl=rlist;
+ auto ins=[&](int* id,double* vl,int& cn,int x,double v){
+  if(cn==ls&&v<=vl[ls-1])return;
+  int p=cn<ls?cn++:ls-1;
+  while(p>0&&v>vl[p-1])vl[p]=vl[p-1],id[p]=id[p-1],--p;
+  vl[p]=v,id[p]=x;
+ };
  for(int a=0;a<n;++a){
   int pa=pos[a],la=lo[a],ha=hi[a];
   ll oa=O[a],pya=pin[a],opa=po[pa],opa1=po[pa+1],ppa=pp[pa],ppa1=pp[pa+1];
   const char* okr=arc_ok.data()+size_t(a)*n;
+  const uint32_t* srr=sr+size_t(a)*n;const double* pr=p0+size_t(a)*n;
+  auto* avr=avd+size_t(a)*n;
+  double ra=wl?0.52*rgd[a]:0.0,boa=NINF;
+  int* noa=no+size_t(a)*ls;double* nva=nvd+size_t(a)*ls;int cna=0;
   for(int b=0;b<n;++b){
-   int e=a*n+b;double pn=weight*pen[e];
-   if(okr[b]){
-    int pb=pos[b];
-    if(pb==pa+1)pn=0.0;
-    else if(pb>pa+1){
-     bool o1=lo[b]<=pa+1&&pa+1<=hi[b],o2=la<=pb-1&&pb-1<=ha;
-     if(o1||o2){
-      ll yo=po[pb]-opa1,yp=pp[pb]-ppa1,bc=INV;
-      if(o1)bc=min(bc,yp*O[b]-yo*pin[b]);
-      if(o2)bc=min(bc,pya*yo-oa*yp);
-      double ppn=un*max(0.0,double(bc));pn=um?min(pn,ppn):ppn;
-     }
-    }else if(pb<pa){
-     bool o1=lo[b]<=pa&&pa<=hi[b]&&la<=pa-1&&pa-1<=ha,o2=la<=pb&&pb<=ha&&lo[b]<=pb+1&&pb+1<=hi[b];
-     if(o1||o2){
-      ll bc=INV;
-      if(o1)bc=min(bc,pin[b]*(opa1-po[pb+1])-O[b]*(ppa1-pp[pb+1]));
-      if(o2)bc=min(bc,(ppa-pp[pb])*oa-(opa-po[pb])*pya);
-      double ppn=un*max(0.0,double(bc));pn=um?min(pn,ppn):ppn;
-     }
-    }
+   if(!okr[b])continue;
+   int pb=pos[b];double pn;
+   if(pb==pa+1)pn=0.0;
+   else if(pb>pa+1){
+    bool o1=lo[b]<=pa+1&&pa+1<=hi[b],o2=la<=pb-1&&pb-1<=ha;
+    if(o1||o2){
+     ll yo=po[pb]-opa1,yp=pp[pb]-ppa1,bc=INV;
+     if(o1)bc=min(bc,yp*O[b]-yo*pin[b]);
+     if(o2)bc=min(bc,pya*yo-oa*yp);
+     double ppn=un*max(0.0,double(bc));pn=um?min(weight*pr[b],ppn):ppn;
+    }else pn=weight*pr[b];
+   }else{
+    bool o1=lo[b]<=pa&&pa<=hi[b]&&la<=pa-1&&pa-1<=ha,o2=la<=pb&&pb<=ha&&lo[b]<=pb+1&&pb+1<=hi[b];
+    if(o1||o2){
+     ll bc=INV;
+     if(o1)bc=min(bc,pin[b]*(opa1-po[pb+1])-O[b]*(ppa1-pp[pb+1]));
+     if(o2)bc=min(bc,(ppa-pp[pb])*oa-(opa-po[pb])*pya);
+     double ppn=un*max(0.0,double(bc));pn=um?min(weight*pr[b],ppn):ppn;
+    }else pn=weight*pr[b];
    }
-   ab[b*n+a]=av[e]=double(sv(e))*gw-2e-6*double(rv(e))-pn;
+   uint32_t u=srr[b];double v=double(u&0x1FFFF)*gw-2e-6*double(u>>17)-pn;
+   avr[b]=float(v);
+   if(v>boa)boa=v;
+   if(v>ib0[b])ib0[b]=v;
+   if(!rl||reachable(s,a,b)){
+    double va=wl?v-0.52*lfd[b]:v;
+    if(cna<ls||va>nva[ls-1]){
+     int p=cna<ls?cna++:ls-1;
+     while(p>0&&va>nva[p-1])nva[p]=nva[p-1],noa[p]=noa[p-1],--p;
+     nva[p]=va,noa[p]=b;
+    }
+    double vb=wl?v-ra:v;
+    ins(po0+size_t(b)*ls,pvd+size_t(b)*ls,pc[b],a,vb);
+   }
   }
+  ob[a]=boa,nc[a]=cna;
  }
- static vd raw_av;
- if(weak_links){
-  raw_av=av;
-  vd left(n),right(n);
-  for(int j=0;j+1<n;++j){
-   int a=s.ord[j],b=s.ord[j+1];
-   right[a]=left[b]=av[a*n+b];
-  }
-  for(int a=0;a<n;++a)for(int b=0;b<n;++b){
-   av[a*n+b]-=0.52*left[b];
-   ab[b*n+a]-=0.52*right[a];
-  }
- }
- outb.assign(n,0),inb.assign(n,0),nof.assign(size_t(n)*LS,0),pof.assign(size_t(n)*LS,0);
- ncnt.assign(n,0),pcnt.assign(n,0),slo.resize(n),shi.resize(n);
- vi idx(n);const double* w=nullptr;
- for(int x=0;rlist&&x<n;++x)run_range(s,s.pos[x],1,slo[x],shi[x]);
- auto cmp=[&](int x,int y){return w[x]>w[y];};
- auto fill=[&](int a,bool fl,int* o,int& cn,double& hd){
-  const char* ok=(fl?arc_ok:arc_ok_b).data()+size_t(a)*n;
-  w=(fl?av:ab).data()+size_t(a)*n;
-  int* ls=idx.data();int sz=0;
-  for(int b=0;b<n;++b)ls[sz]=b,sz+=ok[b];
-  if(!sz)return;
-  int tp=ls[0];
-  const vd& rv=weak_links?raw_av:av;
-  double bv=fl?rv[a*n+tp]:rv[tp*n+a];
-  for(int q=1;q<sz;++q){
-   int x=ls[q];double vx=fl?rv[a*n+x]:rv[x*n+a];
-   if(vx>bv)bv=vx,tp=x;
-  }
-  hd=bv;
-  if(rlist)sz=int(remove_if(ls,ls+sz,[&](int b){return fl?!reachable(s,a,b):!reachable(s,b,a);})-ls);
-  cn=min(LS,sz);partial_sort(ls,ls+cn,ls+sz,cmp);copy(ls,ls+cn,o);
- };
- for(int a=0;a<n;++a)fill(a,true,&nof[size_t(a)*LS],ncnt[a],outb[a]),fill(a,false,&pof[size_t(a)*LS],pcnt[a],inb[a]);
- if(weak_links)av.swap(raw_av);
+ for(int a=0;a<n;++a){if(ob[a]<-1e299)ob[a]=0;if(ib0[a]<-1e299)ib0[a]=0;}
 }
 
 bool drag_ch(const State& s,int i,int j,Delta& d){
@@ -712,7 +745,7 @@ int drag_best(const State& s,int i,bool fw,double iq,double ib,Delta& best){
 
 static vector<uint32_t> kp_pst;static uint32_t kp_gen=0;
 struct Move{int i,j,k;double rk;Delta d;};
-inline double regret(int a,int b){return max(outb[a],inb[b])-av[a*n+b];}
+inline double regret(int a,int b){return max(outb[a],inb[b])-double(av[a*n+b]);}
 
 bool best_mv(const State& s,int t,double ib,const vector<pair<int,int>>& kp,Move& bm){
  const int* o=s.ord.data();const int* ps=s.pos.data();int u=o[t],v=o[t+1];
@@ -723,18 +756,33 @@ bool best_mv(const State& s,int t,double ib,const vector<pair<int,int>>& kp,Move
  kp_pst[t]=0;
  auto kept=[&](int at){return at>=0&&kp_pst[at]==kp_gen;};
  const char* aok=arc_ok.data();
+ const uint32_t* sr=SR.data();const uint32_t* esr=s.esr.data();
+ const auto* avd=av.data();const double* ob=outb.data();const double* ib0=inb.data();
  auto go=[&](int i,int j,int k){
   if(i<0||j<i||k<=j||k>=n)return;
   if(kept(i-1)||kept(j)||kept(k))return;
-  if(!aok[o[k]*n+o[i]]||(i>0&&!aok[o[i-1]*n+o[j+1]])||(k+1<n&&!aok[o[j]*n+o[k+1]]))return;
   if(!all_full&&!bk_bits(s,i,j,k))return;
+  int x0=o[i],x1=o[j],y0=o[j+1],y1=o[k];
+  int e1=y1*n+x0,e2=0,e3=0;
+  if(!aok[e1])return;
+  if(i>0){e2=o[i-1]*n+y0;if(!aok[e2])return;}
+  if(k+1<n){e3=x1*n+o[k+1];if(!aok[e3])return;}
   ll c=bk_c(s,i,j,k);if(s.C+c>B)return;
-  Delta d=bk_d(s,i,j,k,c);double ws=regret(o[k],o[i]);
-  if(i>0)ws=max(ws,regret(o[i-1],o[j+1]));
-  if(k+1<n)ws=max(ws,regret(o[j],o[k+1]));
-  double rk=double(d.g)*iq-2e-6*double(d.e)-double(d.c)*ib+ws;
-  if(rk<=bm.rk||!bk_ok(s,i,j,k))return;
-  bm={i,j,k,rk,d};
+  uint32_t u1=sr[e1],v1=esr[j];
+  ll g=ll(u1&0x1FFFF)-ll(v1&0x1FFFF),e=ll(u1>>17)-ll(v1>>17);
+  double ws=max(ob[y1],ib0[x0])-double(avd[e1]);
+  if(i>0){
+   uint32_t u=sr[e2],v=esr[i-1];g+=ll(u&0x1FFFF)-ll(v&0x1FFFF),e+=ll(u>>17)-ll(v>>17);
+   double r=max(ob[o[i-1]],ib0[y0])-double(avd[e2]);if(r>ws)ws=r;
+  }
+  if(k+1<n){
+   uint32_t u=sr[e3],v=esr[k];g+=ll(u&0x1FFFF)-ll(v&0x1FFFF),e+=ll(u>>17)-ll(v>>17);
+   double r=max(ob[x1],ib0[o[k+1]])-double(avd[e3]);if(r>ws)ws=r;
+  }
+  double rk=double(g)*iq-2e-6*double(e)-double(c)*ib+ws;
+  if(rk<=bm.rk)return;
+  if((j>i||k>j+1)&&!bk_dag_ok(s,i,j,k))return;
+  bm={i,j,k,rk,{g,e,c}};
  };
  int lm_u=min(ncnt[u],weak_links?6:LS);
  int lm_v=min(pcnt[v],weak_links?6:LS);
@@ -746,6 +794,7 @@ bool best_mv(const State& s,int t,double ib,const vector<pair<int,int>>& kp,Move
  for(int h=0;h<nfu;++h){
   int pc=fu[h];
   if(pc>t+1){
+   if(kept(pc-1)||!aok[u*n+o[pc]])continue;
    for(int L=1;L<=3;++L)go(t+1,pc-1,pc+L-1);
    for(int g=0;g<nlv;++g){int k=lv[g];if(k>=pc)go(t+1,pc-1,k);}
    fw(o[pc-1],[&](int q){if(q-1>=pc)go(t+1,pc-1,q-1);});
@@ -755,6 +804,7 @@ bool best_mv(const State& s,int t,double ib,const vector<pair<int,int>>& kp,Move
     fw(o[pc-1],[&](int q){if(q<=t)go(q,t,pc-1);});
    }
   }else if(pc<t){
+   if(kept(pc-1)||!aok[u*n+o[pc]])continue;
    for(int L=1;L<=3;++L)go(pc,pc+L-1,t),go(pc,t-L,t);
    if(pc>0)fw(o[pc-1],[&](int y){if(y-1>=pc&&y-1<t)go(pc,y-1,t);});
    for(int g=0;g<nlv;++g){int j=lv[g];if(j>=pc&&j<t)go(pc,j,t);}
@@ -763,6 +813,7 @@ bool best_mv(const State& s,int t,double ib,const vector<pair<int,int>>& kp,Move
  for(int g=0;g<nlv;++g){
   int pc=lv[g];
   if(pc<t){
+   if(kept(pc)||!aok[o[pc]*n+v])continue;
    for(int L=1;L<=3;++L)go(pc-L+1,pc,t);
    ld(o[pc+1],[&](int p){if(p+1<=pc)go(p+1,pc,t);});
    if(weak_links){
@@ -770,6 +821,7 @@ bool best_mv(const State& s,int t,double ib,const vector<pair<int,int>>& kp,Move
     ld(o[pc+1],[&](int p){if(p>t)go(pc+1,t,p);});
    }
   }else if(pc>t+1){
+   if(kept(pc)||!aok[o[pc]*n+v])continue;
    for(int L=1;L<=3;++L)go(t+1,t+L,pc),go(t+1,pc-L,pc);
    if(pc+1<n)ld(o[pc+1],[&](int j){if(j>=t+1&&j<pc)go(t+1,j,pc);});
   }
@@ -794,6 +846,26 @@ bool best_mv(const State& s,int t,double ib,const vector<pair<int,int>>& kp,Move
   };
   for(int h=0;h<nfu;++h)go_sw(t+1,fu[h]);
   for(int g=0;g<nlv;++g)go_sw(t,lv[g]);
+  if(!dense_dag){
+   auto g2=[&](int p,int q){
+    if(p>q)swap(p,q);
+    if(p<0||p+2>q||q+2>n||kept(p-1)||kept(p+1)||kept(q-1)||kept(q+1))return;
+    int x0=o[p],x1=o[p+1],y0=o[q],y1=o[q+1];
+    if(lo[y0]>p||hi[y0]<p||lo[y1]>p+1||hi[y1]<p+1||lo[x0]>q||hi[x0]<q||lo[x1]>q+1||hi[x1]<q+1)return;
+    if((p>0&&!aok[o[p-1]*n+y0])||(q+2<n&&!aok[x1*n+o[q+2]]))return;
+    if(q==p+2?!aok[y1*n+x0]:(!aok[y1*n+o[p+2]]||!aok[o[q-1]*n+x0]))return;
+    ll c=swb_c(s,p,q,2);if(s.C+c>B)return;
+    Delta d=swb_d(s,p,q,2,c);
+    double ws=q==p+2?regret(y1,x0):max(regret(y1,o[p+2]),regret(o[q-1],x0));
+    if(p>0)ws=max(ws,regret(o[p-1],y0));
+    if(q+2<n)ws=max(ws,regret(x1,o[q+2]));
+    double rk=double(d.g)*iq-2e-6*double(d.e)-double(d.c)*ib+ws;
+    if(rk<=bm.rk||!swb_ok(s,p,q,2))return;
+    bm={p,-2,q+1,rk,d};
+   };
+   for(int h=0;h<nfu;++h)g2(t+1,fu[h]),g2(t-1,fu[h]-2);
+   for(int g=0;g<nlv;++g)g2(t-1,lv[g]-1),g2(t+1,lv[g]+1);
+  }
  }
  return bm.rk>-1e299;
 }
@@ -804,7 +876,7 @@ bool chain_mv(State& s,int t,double tgt,double ib){
  int blen=0,ext=0;double bnw=NINF;
  for(int dp=0;dp<lim_cd;++dp){
   Move m;if(!best_mv(s,t,ib,kp,m))break;
-  if(m.j<0)swap(s.ord[m.i],s.ord[m.k]);else rotb(s.ord,m.i,m.j,m.k);
+  if(m.j<0){int L=-m.j;for(int q=0;q<L;++q)swap(s.ord[m.i+q],s.ord[m.k-L+1+q]);}else rotb(s.ord,m.i,m.j,m.k);
   s.refresh(m.i,m.k);s.G+=m.d.g,s.E+=m.d.e,s.C+=m.d.c;dn.push_back(m);
   double nw=val_of(s.G,s.E,s.C);
   if(nw>=tgt){
@@ -812,7 +884,7 @@ bool chain_mv(State& s,int t,double tgt,double ib){
    else if(++ext>=2)break;
   }else if(blen)break;
   int pl[4],np=0;
-  if(m.j<0){pl[np++]=m.i-1,pl[np++]=m.i,pl[np++]=m.k-1,pl[np++]=m.k;}
+  if(m.j<0){int L=-m.j;pl[np++]=m.i-1,pl[np++]=m.i+L-1,pl[np++]=m.k-L,pl[np++]=m.k;}
   else{pl[np++]=m.i-1,pl[np++]=m.i+(m.k-m.j)-1,pl[np++]=m.k;}
   double ws=-1;
   for(int q=0;q<np;++q){
@@ -826,7 +898,7 @@ bool chain_mv(State& s,int t,double tgt,double ib){
  int f=n,to=-1;
  for(size_t h=dn.size();h-->size_t(blen);){
   Move& m=dn[h];
-  if(m.j<0)swap(s.ord[m.i],s.ord[m.k]);else rotb(s.ord,m.i,m.i+(m.k-m.j)-1,m.k);
+  if(m.j<0){int L=-m.j;for(int q=0;q<L;++q)swap(s.ord[m.i+q],s.ord[m.k-L+1+q]);}else rotb(s.ord,m.i,m.i+(m.k-m.j)-1,m.k);
   s.G-=m.d.g,s.E-=m.d.e,s.C-=m.d.c;f=min(f,m.i),to=max(to,m.k);
  }
  if(to>=0)s.refresh(f,to);
@@ -1203,7 +1275,7 @@ vi anneal(const vi& start,double until,double hot,bool ucf,bool usl){
  Rng rng;vd lu(1<<16);for(int k=0;k<(1<<16);++k)lu[k]=log((k+0.5)/65536.0);
  LS=min(LS,n-1);if(pen.size()!=size_t(n)*n)build_penalty();
  weight=1.0;build_lists_pos(s,ucf);
- double bg=elapsed(),sp=max(until-bg,1e-3),lstep=sp<0.5?0.15:(weak_links?0.01:0.02),nxl=lstep;
+ double bg=elapsed(),sp=max(until-bg,1e-3),lstep=sp<0.5?0.15:(weak_links?0.025:0.02),nxl=lstep;
  double ib=1.0/double(B),iq=1.0/max(double(Q_SUM+s.G),1e-9),sc=0;int sm=0;
  for(int k=0;k<20000&&sm<2000;++k){
   int f=rng.below(n),a,b;run_range(s,f,1,a,b);if(a==b)continue;
