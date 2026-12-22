@@ -28,3 +28,19 @@ On the 75 fresh mirror3 cases alone, `m_ce2_swg_nf` won **59/75** (+0.2078% tota
 `experiments/88_chain_upgrade/main.cpp` gates `sw_in_ch` under `weak_links` and deletes the dead `if(fragment)` branch (60,521 bytes, 0 comments, 0 warnings under `g++-14 -std=c++20 -O2 -Wall -Wextra -Dfar= -Dnear= -Dsmall= -fsyntax-only`).
 
 `tools/check_solver.py experiments/88_chain_upgrade/main.cpp` returned `PASS` (60,521 bytes, 0 warnings, 0 comments, no `__builtin_`, walk/arcs/chains/exchange PASS, small 1000/1000 exact, dev 180/180 valid, sanitizers 130/130 clean and valid).
+
+## Judge Result
+
+Saved verbatim in `experiments/18_judge_match/judge_88.txt`. `v88` scored **903.801** on the judge:
+- vs `v87` (**903.426**): **+0.375 official** (+0.373 sum of printed test scores, **+0.0413%**, **15 wins / 9 losses / 1 tie**, mean **+0.0149 ± 0.0176** points per test).
+- vs `v74` (**901.383**): **+2.418 official** (+2.416 sum of printed test scores, **+0.2680%**, **17 wins / 7 losses / 1 tie**, mean **+0.0966 ± 0.0359** points per test, `t = +2.70`).
+- CPU time averaged **4509.0 ms** (min **4453 ms**, max **4546 ms**).
+
+| Family | Tests | Wins vs v87 | Sum vs v87 | Mean ± SE vs v87 | Sum vs v74 | Key tests |
+|:--|--:|--:|--:|--:|--:|:--|
+| F1 | 2 | 2/2 | +0.2957 (+0.411%) | +0.1478 ± 0.0070 | +0.7461 (+1.044%) | T10 +0.1548 (+0.7470 vs v74), T23 +0.1409 |
+| F2 | 2 | 1/2 | +0.0264 (+0.034%) | +0.0132 ± 0.0939 | +0.1151 (+0.147%) | T19 +0.1071, T06 −0.0807 |
+| F3 | 8 | 6/8 | +0.1134 (+0.033%) | +0.0142 ± 0.0359 | +1.2217 (+0.358%) | 8/8 vs v74; T14 +0.1455, T01 +0.0995 |
+| F4 | 6 | 2/6 | −0.0813 (−0.043%) | −0.0135 ± 0.0373 | −0.1010 (−0.053%) | T03 +0.1019, T22 +0.0167, T16 −0.1788 |
+| F5 | 4 | 3/4 | +0.0777 (+0.068%) | +0.0194 ± 0.0251 | +0.2847 (+0.249%) | T18 +0.0666, T25 +0.0516 |
+| F6 | 3 | 1/3 | −0.0592 (−0.056%) | −0.0197 ± 0.0245 | +0.1495 (+0.141%) | 3/3 vs v74; T13 +0.0252 |
