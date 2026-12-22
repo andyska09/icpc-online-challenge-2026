@@ -42,7 +42,7 @@ inline int ctz(u64 x){return countr_zero(x);}
 inline int clz(u64 x){return countl_zero(x);}
 inline int popc(unsigned x){return popcount(x);}
 
-bool weak_links=false,dense_dag=false;
+bool weak_links=false,dense_dag=false,sw_in_ch=false;
 #ifdef _WIN32
 double TIME_LIMIT=4.55;
 #else
@@ -253,6 +253,13 @@ void build_arc_ok(){
   arc_ok_b[b*n+a]=arc_ok[a*n+b]=a!=b&&!has(rset,b,a)&&!has(fset,a,b)&&max(lo[a],lo[b]-1)<=min(hi[a],hi[b]-1);
 }
 
+static vector<int> cs_off,cs_adj,cp_off,cp_adj;
+inline void build_csr(){
+ cs_off.assign(n+1,0);cp_off.assign(n+1,0);
+ for(int a=0;a<n;++a)cs_off[a+1]=cs_off[a]+int(succ[a].size()),cp_off[a+1]=cp_off[a]+int(pred[a].size());
+ cs_adj.resize(cs_off[n]);cp_adj.resize(cp_off[n]);
+ for(int a=0;a<n;++a){copy(succ[a].begin(),succ[a].end(),cs_adj.begin()+cs_off[a]);copy(pred[a].begin(),pred[a].end(),cp_adj.begin()+cp_off[a]);}
+}
 void reduce_edges(){
  words=(n+63)/64;
  vi w(n),tp;
@@ -272,6 +279,7 @@ void reduce_edges(){
  for(int v=0;v<n;++v)pred[v].clear();
  for(int u=0;u<n;++u)for(int v:succ[u])pred[v].push_back(u);
  build_arc_ok();
+ build_csr();
 }
 
 void rotb(vi& ord,int i,int j,int k){
@@ -376,8 +384,9 @@ bool bk_ok(const State& s,int i,int j,int k){
  else for(int t=i;t<=j;++t)if(t+ly>hi[s.ord[t]])return false;
  if(lx<=MAX_RUN){if(s.nxt(s.slo[lx-1],s.alo[lx-1],j+1)<=k)return false;}
  else for(int t=j+1;t<=k;++t)if(t-lx<lo[s.ord[t]])return false;
- if(lx<=ly){for(int t=i;t<=j;++t)for(int u:succ[s.ord[t]])if(s.pos[u]>j&&s.pos[u]<=k)return false;}
- else for(int t=j+1;t<=k;++t)for(int u:pred[s.ord[t]])if(s.pos[u]>=i&&s.pos[u]<=j)return false;
+ const int* o=s.ord.data();const int* ps=s.pos.data();
+ if(lx<=ly){for(int t=i;t<=j;++t){int x=o[t],ea=cs_off[x],eb=cs_off[x+1];for(int q=ea;q<eb;++q){int hp=ps[cs_adj[q]];if(hp>j&&hp<=k)return false;}}}
+ else{for(int t=j+1;t<=k;++t){int x=o[t],ea=cp_off[x],eb=cp_off[x+1];for(int q=ea;q<eb;++q){int hp=ps[cp_adj[q]];if(hp>=i&&hp<=j)return false;}}}
  return true;
 }
 
@@ -701,86 +710,127 @@ int drag_best(const State& s,int i,bool fw,double iq,double ib,Delta& best){
  return bj;
 }
 
+static vector<uint32_t> kp_pst;static uint32_t kp_gen=0;
 struct Move{int i,j,k;double rk;Delta d;};
 inline double regret(int a,int b){return max(outb[a],inb[b])-av[a*n+b];}
 
 bool best_mv(const State& s,int t,double ib,const vector<pair<int,int>>& kp,Move& bm){
- const int* o=s.ord.data();int u=o[t],v=o[t+1];
+ const int* o=s.ord.data();const int* ps=s.pos.data();int u=o[t],v=o[t+1];
  double iq=1.0/max(double(Q_SUM+s.G),1e-9);bm.rk=NINF;
- auto kept=[&](int at){
-  if(at<0||at+1>=n||at==t)return false;
-  for(auto& a:kp)if(a.first==o[at]&&a.second==o[at+1])return true;
-  return false;
- };
+ if(int(kp_pst.size())<n)kp_pst.assign(n,0);
+ if(!++kp_gen){fill(kp_pst.begin(),kp_pst.end(),0);kp_gen=1;}
+ for(auto& a:kp){int p=ps[a.first];if(p+1<n&&o[p+1]==a.second)kp_pst[p]=kp_gen;}
+ kp_pst[t]=0;
+ auto kept=[&](int at){return at>=0&&kp_pst[at]==kp_gen;};
+ const char* aok=arc_ok.data();
  auto go=[&](int i,int j,int k){
-  if(i<0||j<i||k<=j||k>=n||(!all_full&&!bk_bits(s,i,j,k)))return;
+  if(i<0||j<i||k<=j||k>=n)return;
+  if(kept(i-1)||kept(j)||kept(k))return;
+  if(!aok[o[k]*n+o[i]]||(i>0&&!aok[o[i-1]*n+o[j+1]])||(k+1<n&&!aok[o[j]*n+o[k+1]]))return;
+  if(!all_full&&!bk_bits(s,i,j,k))return;
   ll c=bk_c(s,i,j,k);if(s.C+c>B)return;
   Delta d=bk_d(s,i,j,k,c);double ws=regret(o[k],o[i]);
   if(i>0)ws=max(ws,regret(o[i-1],o[j+1]));
   if(k+1<n)ws=max(ws,regret(o[j],o[k+1]));
   double rk=double(d.g)*iq-2e-6*double(d.e)-double(d.c)*ib+ws;
-  if(rk<=bm.rk||kept(i-1)||kept(j)||kept(k)||!bk_ok(s,i,j,k))return;
+  if(rk<=bm.rk||!bk_ok(s,i,j,k))return;
   bm={i,j,k,rk,d};
  };
- auto fw=[&](int x,auto&& f){int lm=min(ncnt[x],weak_links?6:LS);for(int h=0;h<lm;++h)f(s.pos[nof[size_t(x)*LS+h]]);};
- auto ld=[&](int x,auto&& f){int lm=min(pcnt[x],weak_links?6:LS);for(int h=0;h<lm;++h)f(s.pos[pof[size_t(x)*LS+h]]);};
- fw(u,[&](int pc){
+ int lm_u=min(ncnt[u],weak_links?6:LS);
+ int lm_v=min(pcnt[v],weak_links?6:LS);
+ int fu[16],lv[16],nfu=0,nlv=0;
+ for(int h=0;h<lm_u;++h)fu[nfu++]=ps[nof[size_t(u)*LS+h]];
+ for(int h=0;h<lm_v;++h)lv[nlv++]=ps[pof[size_t(v)*LS+h]];
+ auto fw=[&](int x,auto&& f){int lm=min(ncnt[x],weak_links?6:LS);const int* nf=&nof[size_t(x)*LS];for(int h=0;h<lm;++h)f(ps[nf[h]]);};
+ auto ld=[&](int x,auto&& f){int lm=min(pcnt[x],weak_links?6:LS);const int* pf=&pof[size_t(x)*LS];for(int h=0;h<lm;++h)f(ps[pf[h]]);};
+ for(int h=0;h<nfu;++h){
+  int pc=fu[h];
   if(pc>t+1){
    for(int L=1;L<=3;++L)go(t+1,pc-1,pc+L-1);
-   ld(v,[&](int k){if(k>=pc)go(t+1,pc-1,k);});
+   for(int g=0;g<nlv;++g){int k=lv[g];if(k>=pc)go(t+1,pc-1,k);}
    fw(o[pc-1],[&](int q){if(q-1>=pc)go(t+1,pc-1,q-1);});
    if(weak_links){
     for(int L=1;L<=3;++L)go(t-L+1,t,pc-1);
-    ld(v,[&](int p){if(p+1<=t)go(p+1,t,pc-1);});
+    for(int g=0;g<nlv;++g){int p=lv[g];if(p+1<=t)go(p+1,t,pc-1);}
     fw(o[pc-1],[&](int q){if(q<=t)go(q,t,pc-1);});
    }
   }else if(pc<t){
    for(int L=1;L<=3;++L)go(pc,pc+L-1,t),go(pc,t-L,t);
    if(pc>0)fw(o[pc-1],[&](int y){if(y-1>=pc&&y-1<t)go(pc,y-1,t);});
-   ld(v,[&](int j){if(j>=pc&&j<t)go(pc,j,t);});
+   for(int g=0;g<nlv;++g){int j=lv[g];if(j>=pc&&j<t)go(pc,j,t);}
   }
- });
- ld(v,[&](int pc){
+ }
+ for(int g=0;g<nlv;++g){
+  int pc=lv[g];
   if(pc<t){
    for(int L=1;L<=3;++L)go(pc-L+1,pc,t);
-   fw(u,[&](int i){if(i<=pc)go(i,pc,t);});
    ld(o[pc+1],[&](int p){if(p+1<=pc)go(p+1,pc,t);});
    if(weak_links){
     for(int L=1;L<=3;++L)go(pc+1,t,t+L);
     ld(o[pc+1],[&](int p){if(p>t)go(pc+1,t,p);});
-    fw(u,[&](int q){if(q-1>t)go(pc+1,t,q-1);});
    }
   }else if(pc>t+1){
    for(int L=1;L<=3;++L)go(t+1,t+L,pc),go(t+1,pc-L,pc);
-   fw(u,[&](int y){if(y-1>=t+1&&y-1<pc)go(t+1,y-1,pc);});
    if(pc+1<n)ld(o[pc+1],[&](int j){if(j>=t+1&&j<pc)go(t+1,j,pc);});
   }
- });
+ }
+ if(sw_in_ch){
+  auto go_sw=[&](int p,int q){
+   if(p==q)return;
+   if(p>q)swap(p,q);
+   if(p<0||q>=n||q==p+1)return;
+   if(kept(p-1)||kept(p)||kept(q-1)||kept(q))return;
+   int x=o[p],y=o[q];
+   if((p>0&&!aok[o[p-1]*n+y])||!aok[y*n+o[p+1]]||!aok[o[q-1]*n+x]||(q+1<n&&!aok[x*n+o[q+1]]))return;
+   if(lo[y]>p||hi[y]<p||lo[x]>q||hi[x]<q)return;
+   ll c=sw_c(s,p,q);if(s.C+c>B)return;
+   Delta d=sw_d(s,p,q,c);
+   double ws=max(regret(y,o[p+1]),regret(o[q-1],x));
+   if(p>0)ws=max(ws,regret(o[p-1],y));
+   if(q+1<n)ws=max(ws,regret(x,o[q+1]));
+   double rk=double(d.g)*iq-2e-6*double(d.e)-double(d.c)*ib+ws;
+   if(rk<=bm.rk||!sw_ok(s,p,q))return;
+   bm={p,-1,q,rk,d};
+  };
+  for(int h=0;h<nfu;++h)go_sw(t+1,fu[h]);
+  for(int g=0;g<nlv;++g)go_sw(t,lv[g]);
+ }
  return bm.rk>-1e299;
 }
 
 bool chain_mv(State& s,int t,double tgt,double ib){
  static vector<Move> dn;static vector<pair<int,int>> kp;dn.clear(),kp.clear();
  int lim_cd=weak_links?24:CD;
+ int blen=0,ext=0;double bnw=NINF;
  for(int dp=0;dp<lim_cd;++dp){
   Move m;if(!best_mv(s,t,ib,kp,m))break;
-  rotb(s.ord,m.i,m.j,m.k);s.refresh(m.i,m.k);s.G+=m.d.g,s.E+=m.d.e,s.C+=m.d.c;dn.push_back(m);
-  double nw=val_of(s.G,s.E,s.C);if(nw>=tgt)return true;
-  int pl[3]={m.i-1,m.i+(m.k-m.j)-1,m.k};double ws=-1;
-  for(int at:pl){
-   if(at<0||at+1>=n)continue;
+  if(m.j<0)swap(s.ord[m.i],s.ord[m.k]);else rotb(s.ord,m.i,m.j,m.k);
+  s.refresh(m.i,m.k);s.G+=m.d.g,s.E+=m.d.e,s.C+=m.d.c;dn.push_back(m);
+  double nw=val_of(s.G,s.E,s.C);
+  if(nw>=tgt){
+   if(nw>bnw)bnw=nw,blen=int(dn.size()),ext=0;
+   else if(++ext>=2)break;
+  }else if(blen)break;
+  int pl[4],np=0;
+  if(m.j<0){pl[np++]=m.i-1,pl[np++]=m.i,pl[np++]=m.k-1,pl[np++]=m.k;}
+  else{pl[np++]=m.i-1,pl[np++]=m.i+(m.k-m.j)-1,pl[np++]=m.k;}
+  double ws=-1;
+  for(int q=0;q<np;++q){
+   int at=pl[q];if(at<0||at+1>=n)continue;
    int a=s.ord[at],b=s.ord[at+1];kp.push_back({a,b});
    double ls=regret(a,b);if(ls>ws)ws=ls,t=at;
   }
-  if(ws<0||nw+ws<tgt)break;
+  if(!blen&&(ws<0||nw+ws<tgt))break;
+  if(ws<0)break;
  }
  int f=n,to=-1;
- for(size_t h=dn.size();h-->0;){
-  Move& m=dn[h];rotb(s.ord,m.i,m.i+(m.k-m.j)-1,m.k);
+ for(size_t h=dn.size();h-->size_t(blen);){
+  Move& m=dn[h];
+  if(m.j<0)swap(s.ord[m.i],s.ord[m.k]);else rotb(s.ord,m.i,m.i+(m.k-m.j)-1,m.k);
   s.G-=m.d.g,s.E-=m.d.e,s.C-=m.d.c;f=min(f,m.i),to=max(to,m.k);
  }
  if(to>=0)s.refresh(f,to);
- return false;
+ return blen>0;
 }
 
 bool places_best(State& s,const int* pl,int k,double ib,double tgt){
@@ -1206,30 +1256,8 @@ vi anneal(const vi& start,double until,double hot,bool ucf,bool usl){
    if(chain_mv(s,weak(rng.below(n-1)),cur+tmp*lu[r&65535],ib))cur=val_of(s.G,s.E,s.C),iq=1.0/max(double(Q_SUM+s.G),1e-9),save(1);
    cs+=elapsed()-bf,++ct[1];continue;
   }
-  ++ct[0];bool fragment=weak_links&&((r>>44)&7)==0;
-  bool fl=!fragment&&kd<lsh;++tr[fl];
-  if(fragment){
-   int a=weak(rng.below(n-1));
-   int b=weak(rng.below(n-1));
-   if(a>b)swap(a,b);
-   if(a==b)continue;
-   int t=(r>>28)&1?a:b;
-   int lo0=max(-1,t-60),hi0=min(n-1,t+60);
-   int d=lo0+rng.below(hi0-lo0+1);
-   if((r>>32)&1){
-    for(int q=0;q<3;++q){
-     int x=lo0+rng.below(hi0-lo0+1);
-     if(link_score(x)<link_score(d))d=x;
-    }
-   }else{
-    int x=s.ord[t];
-    if(!ncnt[x])continue;
-    d=s.pos[nof[size_t(x)*LS+rng.below(ncnt[x])]]-1;
-   }
-   if(a==d||b==d)continue;
-   if(d<a)i=d+1,j=a,k=b;else if(d<b)i=a+1,j=d,k=b;else i=a+1,j=b,k=d;
-   if(!bk_bits(s,i,j,k))continue;
-  }else if(fl){
+  ++ct[0];bool fl=kd<lsh;++tr[fl];
+  if(fl){
    u64 qfl=rng.next();
    int a=weak_links&&((r>>22)&1)?s.ord[weak(rng.below(n-1))]:rng.below(n);if(!ncnt[a])continue;
    int b=nof[size_t(a)*LS+int(((r>>24)&255)*ncnt[a]>>8)],pa=s.pos[a],pb=s.pos[b];
@@ -1514,6 +1542,8 @@ int main(int argc,char** argv){
    weak_links=!ch&&risk<800LL*n*(n-1)&&(0.5*double(tw)-double(cmin))<0.50*double(B);
    int ec=0;for(int a=0;a<n;++a)ec+=int(succ[a].size());
    dense_dag=ec>2*n;
+   int n_pin=0;for(int a=0;a<n;++a)n_pin+=glo[a]==ghi[a];
+   sw_in_ch=weak_links&&(n_pin>0||dense_dag);
   }
   Vlsn bv;double end=TIME_LIMIT;
   if(slow)TIME_LIMIT-=0.07*max(0.0,end-elapsed());
