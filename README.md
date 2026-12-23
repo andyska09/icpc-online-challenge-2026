@@ -1,6 +1,6 @@
 # ICPC 2026 Online Challenge 2 — Multi-Agent Collaboration Routing
 
-This repository holds our solver, experiments, benchmarks, and notes for the ICPC 2026 Online Challenge 2 powered by Huawei ([Codeforces 2291A](https://codeforces.com/contest/2291/problem/A)). The final submission is a single C++20 file at [solver/main.cpp](solver/main.cpp) (`61,136` LF bytes, `62,764` CRLF characters, under the `65,535` character Codeforces limit).
+This repository holds our solver, experiments, benchmarks, and notes for the ICPC 2026 Online Challenge 2 powered by Huawei ([Codeforces 2291A](https://codeforces.com/contest/2291/problem/A)). The final submission is a single C++20 file at [solver/main.cpp](solver/main.cpp)
 
 ## Judge Score Progression
 
@@ -16,7 +16,7 @@ On the 25 preliminary tests, our submissions climbed from `891.239` to **`904.02
 
 ## What the Final Solver Does
 
-Over 89 numbered experiments, we built and tuned a fast hybrid metaheuristic:
+Over 89 experiments, we built and tuned a fast hybrid metaheuristic:
 
 - **Preprocessing and start orders:** Tightens precedence and position intervals, builds feasible orders with Smith-rule sorting, repair/cheapen passes, and `greedy_ord`.
 - **Fast incremental state:** Uses bitmasks, CSR adjacency arrays, and cached adjacent synergy/risk entries (`State::esr`) for fast feasibility checks and objective deltas.
