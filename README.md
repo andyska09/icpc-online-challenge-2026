@@ -1,4 +1,16 @@
-# ICPC 2026 Online Challenge 2 — Multi-Agent Collaboration Routing
+# ICPC 2026 Online Challenge 2 — Multi-Agent Collaboration Routing - Autoresearch experiment
+
+This project was a test of current (December 2026) coding agents capabilities on a difficult problem. I was surprised it was able to reach rank 1756. out of 7341. 
+
+At the start I used Fable and Astra to do initial research and implementation and debugged with the rules in CLAUDE.md and other files. Claude seemed to be lost and not really motivated to win (experiment, research). Astra was better in that it critically assessed the codebase and found interesting research paths (but I did not have enough tokens to utilize its full potential). However in the last stretch Gemini Neon surprised me with its will to push forward and willingness to try new things. Also the UX of communicating its results with me was better. It kept going until the end - scores of my submissions are in [solver/README.md](solver/README.md).
+
+Overall this was a fun little side project. 
+
+## Agents used:
+
+- Fable 5.2 xhigh, Opus 5.5 xhigh
+- Codex Astra 6.3 xhigh
+- Gemini Neon extra high orchestrator with antigravity harness
 
 This repository holds our solver, experiments, benchmarks, and notes for the ICPC 2026 Online Challenge 2 powered by Huawei ([Codeforces 2291A](https://codeforces.com/contest/2291/problem/A)). The final submission is a single C++20 file at [solver/main.cpp](solver/main.cpp)
 
