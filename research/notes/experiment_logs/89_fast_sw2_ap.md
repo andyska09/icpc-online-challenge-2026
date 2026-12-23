@@ -72,3 +72,18 @@ Note: `mirror_bench.py` prints `fresh v74` as a fixed label even when `base` is 
 ## Decision
 
 Promote `f2fav_s2_l25` to `solver/main.cpp` as `v89`. Keep `f2fav_s2_l25_ap` out because `ap_init` regressed `f2fav_s2_l25`.
+
+## Judge Result
+
+The submitted file is commit `1767dfe`. Leading spaces were removed so the file is `61,136` LF bytes and `62,764` CRLF characters, under the `65,535` character limit on Codeforces.
+
+Tests `#3` through `#25` and the official total score are saved in `experiments/18_judge_match/judge_89.txt`. Tests `#1` and `#2` were not included in the pasted output.
+
+- Official final score: **904.028**
+- vs `v88` (903.801): **+0.227**
+- vs `v87` (903.426): **+0.602**
+- vs `v86` (902.118): **+1.910**
+- vs `v74` (901.383): **+2.645**
+- Pasted `#3` to `#25` CPU times: `2359 ms` to `4578 ms`. Peak memory: `5 MB`.
+
+The competition has ended. No further solver runs are planned.
